@@ -14,6 +14,7 @@ public struct DashboardView: View {
     #if os(macOS)
         @Environment(\.controlActiveState) private var controlActiveState
     #endif
+    @AppStorage("accessKey") private var accessKey: String = ""
 
     public init() {}
 
