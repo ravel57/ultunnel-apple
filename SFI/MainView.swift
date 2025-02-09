@@ -8,6 +8,7 @@ struct MainView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var environments: ExtensionEnvironments
 
+    @AppStorage("accessKey") private var accessKey: String = ""
     @State private var selection = NavigationPage.dashboard
     @State private var importProfile: LibboxProfileContent?
     @State private var importRemoteProfile: LibboxImportRemoteProfile?
@@ -120,6 +121,9 @@ struct MainView: View {
             }
         }
         .onAppear {
+            if accessKey.isEmpty {
+                selection = .settings
+            }
             environments.postReload()
         }
         .alert($alert)

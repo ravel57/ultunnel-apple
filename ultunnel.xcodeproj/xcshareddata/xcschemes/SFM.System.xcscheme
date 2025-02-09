@@ -17,7 +17,7 @@
                BlueprintIdentifier = "3AEECC032A6DF9CA006A0E0C"
                BuildableName = "SFM.app"
                BlueprintName = "SFM.System"
-               ReferencedContainer = "container:sing-box.xcodeproj">
+               ReferencedContainer = "container:ultunnel.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -46,7 +46,7 @@
             BlueprintIdentifier = "3AEECC032A6DF9CA006A0E0C"
             BuildableName = "SFM.app"
             BlueprintName = "SFM.System"
-            ReferencedContainer = "container:sing-box.xcodeproj">
+            ReferencedContainer = "container:ultunnel.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -63,7 +63,7 @@
             BlueprintIdentifier = "3AEECC032A6DF9CA006A0E0C"
             BuildableName = "SFM.app"
             BlueprintName = "SFM.System"
-            ReferencedContainer = "container:sing-box.xcodeproj">
+            ReferencedContainer = "container:ultunnel.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

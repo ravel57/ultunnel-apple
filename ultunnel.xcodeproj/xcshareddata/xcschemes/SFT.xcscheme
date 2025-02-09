@@ -14,10 +14,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "3AEC21082A459B1900A63465"
-               BuildableName = "sing-box.app"
-               BlueprintName = "SFM"
-               ReferencedContainer = "container:sing-box.xcodeproj">
+               BlueprintIdentifier = "3AC03B952A72BF3300B7946F"
+               BuildableName = "ultunnel.app"
+               BlueprintName = "SFT"
+               ReferencedContainer = "container:ultunnel.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -43,10 +43,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "3AEC21082A459B1900A63465"
-            BuildableName = "sing-box.app"
-            BlueprintName = "SFM"
-            ReferencedContainer = "container:sing-box.xcodeproj">
+            BlueprintIdentifier = "3AC03B952A72BF3300B7946F"
+            BuildableName = "ultunnel.app"
+            BlueprintName = "SFT"
+            ReferencedContainer = "container:ultunnel.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -60,10 +60,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "3AEC21082A459B1900A63465"
-            BuildableName = "sing-box.app"
-            BlueprintName = "SFM"
-            ReferencedContainer = "container:sing-box.xcodeproj">
+            BlueprintIdentifier = "3AC03B952A72BF3300B7946F"
+            BuildableName = "ultunnel.app"
+            BlueprintName = "SFT"
+            ReferencedContainer = "container:ultunnel.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

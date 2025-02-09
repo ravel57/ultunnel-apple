@@ -17,115 +17,70 @@ public struct DashboardView: View {
     @AppStorage("accessKey") private var accessKey: String = ""
 
     public init() {}
-        public var body: some View {
-            viewBuilder {
-                #if os(macOS)
-                    if Variant.useSystemExtension {
-                        viewBuilder {
-                            if !systemExtensionInstalled {
-                                FormView {
-                                    InstallSystemExtensionButton {
-                                        await reload()
-                                    }
+
+    public var body: some View {
+        viewBuilder {
+            #if os(macOS)
+                if Variant.useSystemExtension {
+                    viewBuilder {
+                        if !systemExtensionInstalled {
+                            FormView {
+                                InstallSystemExtensionButton {
+                                    await reload()
                                 }
-                            } else {
-                                DashboardView0()
                             }
-                        }.onAppear {
+                        } else {
+                            DashboardView0()
+                        }
+                    }.onAppear {
+                        Task {
+                            await reload()
+                        }
+                    }
+                } else {
+                    DashboardView0()
+                }
+            #else
+                DashboardView0()
+                    .refreshable {
+                        await ProfileManager.reload(accessKey: accessKey)
+                    }
+//            DashboardView1()
+//                .environmentObject(profile)
+//                .refreshable {
+//                    await reload()
+//                }
+            #endif
+        }
+        #if os(macOS)
+            .onChangeCompat(of: controlActiveState) { newValue in
+                if newValue != .inactive {
+                    if Variant.useSystemExtension {
+                        if !isLoading {
                             Task {
                                 await reload()
                             }
                         }
-                    } else {
-                        DashboardView0()
-                    }
-                #else
-                    DashboardView0()
-                        .refreshable {
-                            await reload()
-                        }
-                #endif
-            }
-            #if os(macOS)
-                .onChangeCompat(of: controlActiveState) { newValue in
-                    if newValue != .inactive {
-                        if Variant.useSystemExtension {
-                            if !isLoading {
-                                Task {
-                                    await reload()
-                                }
-                            }
-                        }
                     }
                 }
-            #endif
-        }
-
-        #if os(macOS)
-            private nonisolated func reload() async {
-                let systemExtensionInstalled = await SystemExtension.isInstalled()
-                await MainActor.run {
-                    self.systemExtensionInstalled = systemExtensionInstalled
-                    isLoading = false
-                }
             }
-        #else
-            private func reload() async {
-                do {
-                    let urlString = "https://admin.ultunnel.ru/api/v1/get-users-proxy-servers-singbox?secretKey=\(accessKey)"
-
-                    let fetchedData = try await fetchData(from: urlString)
-                    guard !fetchedData.isEmpty else {
-                        print("⚠ Нет новых конфигураций.")
-                        return
-                    }
-
-                    for config in try await ProfileManager.list() {
-                        try await ProfileManager.delete(config)
-                    }
-
-                    let configDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!.appendingPathComponent("configs")
-                    try FileManager.default.createDirectory(at: configDirectory, withIntermediateDirectories: true)
-
-                    for config in fetchedData {
-                        let fileID = try await ProfileManager.nextID()
-                        let configFile = configDirectory.appendingPathComponent("\(fileID).json")
-
-                        let profileType: ProfileType = .local
-
-                        let profile = Profile(
-                            id: fileID,
-                            name: config.name,
-                            order: try await ProfileManager.nextOrder(),
-                            type: profileType,
-                            path: configFile.path
-                        )
-
-                        try config.content.write(to: configFile, atomically: true, encoding: .utf8)
-                        try await ProfileManager.create(profile)
-                    }
-
-                } catch {
-                    print("❌ Ошибка при обновлении профилей: \(error.localizedDescription)")
-                }
-            }
-
-
         #endif
-
-    struct ConfigFileFromServer: Decodable {
-        let content: String
-        let name: String
     }
 
-    struct ConfigWithServerName: Codable {
-        let server: String
-        let configs: [Config]
-
-        enum CodingKeys: String, CodingKey {
-            case server
-            case configs
+    #if os(macOS)
+        private nonisolated func reload() async {
+            let systemExtensionInstalled = await SystemExtension.isInstalled()
+            await MainActor.run {
+                self.systemExtensionInstalled = systemExtensionInstalled
+                isLoading = false
+            }
         }
+    #else
+
+    #endif
+
+
+
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -266,14 +221,14 @@ public struct DashboardView: View {
         @Environment(\.openURL) var openURL
         @EnvironmentObject private var environments: ExtensionEnvironments
         @EnvironmentObject private var profile: ExtensionProfile
-        @State private var alert: Alert?
+//        @State private var alert: Alert?
         @State private var notStarted = false
 
         var body: some View {
             VStack {
                 ActiveDashboardView()
             }
-            .alertBinding($alert)
+//            .alertBinding($alert)
             .onChangeCompat(of: profile.status) { newValue in
                 if newValue == .connected {
                     notStarted = false
@@ -309,7 +264,7 @@ public struct DashboardView: View {
                 }
             } catch {
                 await MainActor.run {
-                    alert = Alert(error)
+//                    alert = Alert(error)
                 }
             }
         }
@@ -318,23 +273,23 @@ public struct DashboardView: View {
         private func loopShowDeprecateNotes(_ reports: any LibboxDeprecatedNoteIteratorProtocol) {
             if reports.hasNext() {
                 let report = reports.next()!
-                alert = Alert(
-                    title: Text("Deprecated Warning"),
-                    message: Text(report.message()),
-                    primaryButton: .default(Text("Documentation")) {
-                        openURL(URL(string: report.migrationLink)!)
-                        Task.detached {
-                            try await Task.sleep(nanoseconds: 300 * MSEC_PER_SEC)
-                            await loopShowDeprecateNotes(reports)
-                        }
-                    },
-                    secondaryButton: .cancel(Text("Ok")) {
-                        Task.detached {
-                            try await Task.sleep(nanoseconds: 300 * MSEC_PER_SEC)
-                            await loopShowDeprecateNotes(reports)
-                        }
-                    }
-                )
+//                alert = Alert(
+//                    title: Text("Deprecated Warning"),
+//                    message: Text(report.message()),
+//                    primaryButton: .default(Text("Documentation")) {
+//                        openURL(URL(string: report.migrationLink)!)
+//                        Task.detached {
+//                            try await Task.sleep(nanoseconds: 300 * MSEC_PER_SEC)
+//                            await loopShowDeprecateNotes(reports)
+//                        }
+//                    },
+//                    secondaryButton: .cancel(Text("Ok")) {
+//                        Task.detached {
+//                            try await Task.sleep(nanoseconds: 300 * MSEC_PER_SEC)
+//                            await loopShowDeprecateNotes(reports)
+//                        }
+//                    }
+//                )
             }
         }
 
@@ -344,10 +299,10 @@ public struct DashboardView: View {
             if error != nil {
                 return
             }
-            await MainActor.run {
-                alert = Alert(
-                    title: Text("Service Error"), message: Text(message!.value))
-            }
+//            await MainActor.run {
+//                alert = Alert(
+//                    title: Text("Service Error"), message: Text(message!.value))
+//            }
         }
 
         @available(iOS 16.0, macOS 13.0, tvOS 17.0, *)
@@ -377,9 +332,9 @@ public struct DashboardView: View {
                 }
             #endif
             let message = myError.localizedDescription
-            await MainActor.run {
-                alert = Alert(title: Text("Service Error"), message: Text(message))
-            }
+//            await MainActor.run {
+//                alert = Alert(title: Text("Service Error"), message: Text(message))
+//            }
         }
 
         #if os(macOS)

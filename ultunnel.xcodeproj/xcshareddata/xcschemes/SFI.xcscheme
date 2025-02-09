@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "3AEC20F22A459AB400A63465"
-               BuildableName = "sing-box.app"
+               BuildableName = "ultunnel.app"
                BlueprintName = "SFI"
-               ReferencedContainer = "container:sing-box.xcodeproj">
+               ReferencedContainer = "container:ultunnel.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -44,9 +44,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "3AEC20F22A459AB400A63465"
-            BuildableName = "sing-box.app"
+            BuildableName = "ultunnel.app"
             BlueprintName = "SFI"
-            ReferencedContainer = "container:sing-box.xcodeproj">
+            ReferencedContainer = "container:ultunnel.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -61,9 +61,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "3AEC20F22A459AB400A63465"
-            BuildableName = "sing-box.app"
+            BuildableName = "ultunnel.app"
             BlueprintName = "SFI"
-            ReferencedContainer = "container:sing-box.xcodeproj">
+            ReferencedContainer = "container:ultunnel.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
