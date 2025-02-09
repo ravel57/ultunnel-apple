@@ -35,6 +35,9 @@
       "shouldTranslate" : false
     },
     "%lld Profiles" : {
+
+    },
+    "%lld Profiles" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -178,6 +181,7 @@
       }
     },
     "Authorize" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -347,6 +351,9 @@
           }
         }
       }
+    },
+    "Connecting..." : {
+
     },
     "Connection" : {
       "localizations" : {
