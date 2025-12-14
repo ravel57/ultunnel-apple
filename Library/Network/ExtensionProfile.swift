@@ -3,7 +3,7 @@ import Libbox
 import NetworkExtension
 
 public class ExtensionProfile: ObservableObject {
-    public static let controlKind = "ru.proxplkz.ultunnel.widget.ServiceToggle"
+    public static let controlKind = "ru.ravel57.ultunnel.ios.widget.ServiceToggle"
 
     private let manager: NEVPNManager
     private var connection: NEVPNConnection

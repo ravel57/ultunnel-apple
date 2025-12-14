@@ -8,9 +8,9 @@
 	<string>developer-id</string>
 	<key>provisioningProfiles</key>
 	<dict>
-		<key>ru.proxplkz.ultunnel.standalone</key>
+		<key>ru.ravel57.ultunnel.ios.standalone</key>
 		<string>XC io nekohasekai sfavt standalone</string>
-		<key>ru.proxplkz.ultunnel.system</key>
+		<key>ru.ravel57.ultunnel.ios.system</key>
 		<string>XC io nekohasekai sfavt system</string>
 	</dict>
 </dict>

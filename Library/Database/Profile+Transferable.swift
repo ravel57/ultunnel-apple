@@ -107,5 +107,5 @@ public struct TypedProfile: Transferable, Codable {
 }
 
 public extension UTType {
-    static var profile: UTType { .init(exportedAs: "ru.proxplkz.ultunnel.profile") }
+    static var profile: UTType { .init(exportedAs: "ru.ravel57.ultunnel.ios.profile") }
 }

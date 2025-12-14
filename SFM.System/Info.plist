@@ -15,7 +15,7 @@
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>ru.proxplkz.ultunnel.profile</string>
+				<string>ru.ravel57.ultunnel.ios.profile</string>
 			</array>
 		</dict>
 	</array>
@@ -43,7 +43,7 @@
 	<false/>
 	<key>NSUbiquitousContainers</key>
 	<dict>
-		<key>iCloud.ru.proxplkz.ultunnel</key>
+		<key>iCloud.ru.ravel57.ultunnel.ios</key>
 		<dict>
 			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
 			<true/>
@@ -67,7 +67,7 @@
 			<key>UTTypeIconFiles</key>
 			<array/>
 			<key>UTTypeIdentifier</key>
-			<string>ru.proxplkz.ultunnel.profile</string>
+			<string>ru.ravel57.ultunnel.ios.profile</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
@@ -93,7 +93,7 @@
 				<string>AppIcon.icns</string>
 			</array>
 			<key>UTTypeIdentifier</key>
-			<string>ru.proxplkz.ultunnel.profile</string>
+			<string>ru.ravel57.ultunnel.ios.profile</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

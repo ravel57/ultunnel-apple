@@ -1,7 +1,7 @@
 import Foundation
 
 public enum FilePath {
-    public static let packageName = "ru.proxplkz.ultunnel"
+    public static let packageName = "ru.ravel57.ultunnel.ios"
 }
 
 public extension FilePath {
