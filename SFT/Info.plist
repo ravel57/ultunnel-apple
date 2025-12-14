@@ -55,6 +55,6 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>As a universal proxy platform, sing-box configures routing according to your configuration.</string>
+	<string>As a universal proxy platform, ultunnel configures routing according to your configuration.</string>
 </dict>
 </plist>
