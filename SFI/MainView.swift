@@ -17,9 +17,9 @@ struct MainView: View {
     @State private var showConnections = false
     @State private var buttonState = ButtonVisibilityState()
 
-    private let profileEditor: (Binding<String>, Bool) -> AnyView = { text, isEditable in
-        AnyView(RunestoneTextView(text: text, isEditable: isEditable))
-    }
+//    private let profileEditor: (Binding<String>, Bool) -> AnyView = { text, isEditable in
+//        AnyView(RunestoneTextView(text: text, isEditable: isEditable))
+//    }
 
     private var shouldShowBottomAccessory: Bool {
         guard !environments.extensionProfileLoading else {
@@ -34,34 +34,34 @@ struct MainView: View {
         return true
     }
 
-    @available(iOS 26.0, *)
-    @ViewBuilder
-    private var tabViewContent: some View {
-        if shouldShowBottomAccessory {
-            baseTabView
-                .tabViewBottomAccessory {
-                    HStack(spacing: 12) {
-                        if let profile = environments.extensionProfile {
-                            StatusText(profile: profile)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        NavigationButtonsView(
-                            showGroupsButton: buttonState.showGroupsButton,
-                            showConnectionsButton: buttonState.showConnectionsButton,
-                            groupsCount: buttonState.groupsCount,
-                            connectionsCount: buttonState.connectionsCount,
-                            onGroupsTap: { showGroups = true },
-                            onConnectionsTap: { showConnections = true }
-                        )
-                        Divider()
-                        StartStopButton()
-                    }
-                    .padding(.horizontal)
-                }
-        } else {
-            baseTabView
-        }
-    }
+//    @available(iOS 26.0, *)
+//    @ViewBuilder
+//    private var tabViewContent: some View {
+//        if shouldShowBottomAccessory {
+//            baseTabView
+//                .tabViewBottomAccessory {
+//                    HStack(spacing: 12) {
+//                        if let profile = environments.extensionProfile {
+//                            StatusText(profile: profile)
+//                                .frame(maxWidth: .infinity, alignment: .leading)
+//                        }
+//                        NavigationButtonsView(
+//                            showGroupsButton: buttonState.showGroupsButton,
+//                            showConnectionsButton: buttonState.showConnectionsButton,
+//                            groupsCount: buttonState.groupsCount,
+//                            connectionsCount: buttonState.connectionsCount,
+//                            onGroupsTap: { showGroups = true },
+//                            onConnectionsTap: { showConnections = true }
+//                        )
+//                        Divider()
+//                        StartStopButton()
+//                    }
+//                    .padding(.horizontal)
+//                }
+//        } else {
+//            baseTabView
+//        }
+//    }
 
     var body: some View {
         if ApplicationLibrary.inPreview {
@@ -87,38 +87,7 @@ struct MainView: View {
 
     private var mainBody: some View {
         Group {
-            if #available(iOS 26.0, *), !Variant.debugNoIOS26 {
-                tabViewContent
-                    .onAppear {
-                        updateButtonVisibility()
-                    }
-                    .onReceive(environments.commandClient.$groups) { _ in
-                        updateButtonVisibility()
-                    }
-                    .onReceive(environments.commandClient.$connections) { _ in
-                        updateButtonVisibility()
-                    }
-                    .onReceive(environments.commandClient.$hasAnyConnection) { _ in
-                        updateButtonVisibility()
-                    }
-                    .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in
-                        updateButtonVisibility()
-                    }
-                    .onReceive(environments.$extensionProfile) { _ in
-                        updateButtonVisibility()
-                    }
-                    .onReceive(environments.$emptyProfiles) { _ in
-                        updateButtonVisibility()
-                    }
-                    .sheet(isPresented: $showGroups) {
-                        GroupsSheetContent()
-                    }
-                    .sheet(isPresented: $showConnections) {
-                        ConnectionsSheetContent()
-                    }
-            } else {
-                baseTabView
-            }
+            baseTabView
         }
         .onAppear {
             if accessKey.isEmpty {
@@ -132,15 +101,10 @@ struct MainView: View {
                 environments.postReload()
             }
         }
-        .onChangeCompat(of: selection) { newValue in
-            if newValue == .logs {
-                environments.connect()
-            }
-        }
         .environment(\.selection, $selection)
         .environment(\.importProfile, $importProfile)
         .environment(\.importRemoteProfile, $importRemoteProfile)
-        .environment(\.profileEditor, profileEditor)
+//        .environment(\.profileEditor, profileEditor)
         .handlesExternalEvents(preferring: [], allowing: ["*"])
         .onOpenURL(perform: openURL)
     }

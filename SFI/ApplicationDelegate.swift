@@ -9,15 +9,29 @@ import UserNotifications
 class ApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     private var profileServer: ProfileServer?
 
-    func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        NSLog("Here I stand")
-        let options = LibboxSetupOptions()
-        options.basePath = FilePath.sharedDirectory.relativePath
-        options.workingPath = FilePath.workingDirectory.relativePath
-        options.tempPath = FilePath.cacheDirectory.relativePath
+    func setupLibboxClientEnvironment() {
+        let basePath = FilePath.sharedDirectory.path
+
         var error: NSError?
-        LibboxSetup(options, &error)
-        LibboxSetLocale(Locale.current.identifier)
+        let options = LibboxSetupOptions()
+        options.basePath = basePath
+        options.workingPath = basePath
+        options.tempPath = basePath
+        options.debug = true
+
+        if !LibboxSetup(options, &error) {
+            NSLog("LibboxSetup (client) failed: %@", error?.localizedDescription ?? "unknown")
+        } else {
+            NSLog("LibboxSetup (client) OK, basePath=%@", basePath)
+        }
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        NSLog("Here I stand")
+        setupLibboxClientEnvironment()
         let notificationCenter = UNUserNotificationCenter.current()
         notificationCenter.setNotificationCategories([
             UNNotificationCategory(
@@ -68,11 +82,11 @@ class ApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCe
     private nonisolated func setupBackground() async {
         if #available(iOS 16.0, *) {
             do {
-                let profileServer = try ProfileServer()
-                profileServer.start()
-                await MainActor.run {
-                    self.profileServer = profileServer
-                }
+//                let profileServer = try ProfileServer()
+//                profileServer.start()
+//                await MainActor.run {
+//                    self.profileServer = profileServer
+//                }
                 NSLog("started profile server")
             } catch {
                 NSLog("setup profile server error: \(error.localizedDescription)")

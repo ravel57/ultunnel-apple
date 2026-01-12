@@ -12,14 +12,13 @@ public enum NavigationPage: Int, CaseIterable, Identifiable {
         case groups
         case connections
     #endif
-    case logs
     case settings
 }
 
 public extension NavigationPage {
     #if os(macOS)
         static var macosDefaultPages: [NavigationPage] {
-            [.logs, .settings]
+            [.settings]
         }
     #endif
 
@@ -38,8 +37,6 @@ public extension NavigationPage {
             case .connections:
                 return String(localized: "Connections")
         #endif
-        case .logs:
-            return String(localized: "Logs")
         case .settings:
             return String(localized: "Settings")
         }
@@ -55,8 +52,6 @@ public extension NavigationPage {
             case .connections:
                 return "list.bullet.rectangle.portrait.fill"
         #endif
-        case .logs:
-            return "list.bullet.rectangle"
         case .settings:
             return "gear.circle.fill"
         }
@@ -74,8 +69,6 @@ public extension NavigationPage {
                 case .connections:
                     ConnectionListView()
             #endif
-            case .logs:
-                LogView()
             case .settings:
                 SettingView()
             }

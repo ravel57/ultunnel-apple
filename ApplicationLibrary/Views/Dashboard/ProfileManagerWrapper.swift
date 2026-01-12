@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Library
 
 @MainActor
 class ProfileManagerWrapper: ObservableObject {

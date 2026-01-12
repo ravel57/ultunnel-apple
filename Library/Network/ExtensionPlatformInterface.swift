@@ -8,15 +8,6 @@ import UserNotifications
 
 public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtocol, LibboxCommandServerHandlerProtocol {
     
-    public func localDNSTransport() -> (any LibboxLocalDNSTransportProtocol)? {
-        return nil
-    }
-    
-    public func systemCertificates() -> (any LibboxStringIteratorProtocol)? {
-        return nil
-    }
-    
-    
     public func updateRouteOptions(_ options: (any LibboxTunOptionsProtocol)?) throws {
         
     }
@@ -45,159 +36,201 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
         let autoRouteUseSubRangesByDefault = await SharedPreferences.autoRouteUseSubRangesByDefault.get()
         let excludeAPNs = await SharedPreferences.excludeAPNsRoute.get()
 
-        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "198.18.0.2")
+
+//        let dnsSettings = NEDNSSettings(servers: ["198.18.0.1"])
+//        dnsSettings.matchDomains = [""]
+//        dnsSettings.matchDomainsNoSearch = true
+//        dnsSettings.searchDomains = []
+//        settings.dnsSettings = dnsSettings
+
+        let dnsSettings = NEDNSSettings(servers: ["1.1.1.1", "8.8.8.8"])
+        dnsSettings.matchDomains = [""]
+        dnsSettings.matchDomainsNoSearch = true
+        dnsSettings.searchDomains = []
+        settings.dnsSettings = dnsSettings
+
+
+        var ipv4Address: [String] = []
+        var ipv4Mask: [String] = []
+        let ipv4AddressIterator = options.getInet4Address()!
+        while ipv4AddressIterator.hasNext() {
+            let ipv4Prefix = ipv4AddressIterator.next()!
+            ipv4Address.append(ipv4Prefix.address())
+            ipv4Mask.append(ipv4Prefix.mask())
+        }
+        if ipv4Address.isEmpty {
+            ipv4Address = ["198.18.0.1"]
+            ipv4Mask = ["255.255.255.252"]
+        }
+
+        let ipv4Settings = NEIPv4Settings(addresses: ipv4Address, subnetMasks: ipv4Mask)
+        ipv4Settings.includedRoutes = [NEIPv4Route.default()]
+        ipv4Settings.excludedRoutes = []
+        settings.ipv4Settings = ipv4Settings
+
         if options.getAutoRoute() {
             settings.mtu = NSNumber(value: options.getMTU())
 
-            let dnsServer = try options.getDNSServerAddress()
-            let dnsSettings = NEDNSSettings(servers: [dnsServer.value])
-            dnsSettings.matchDomains = [""]
-            dnsSettings.matchDomainsNoSearch = true
-            settings.dnsSettings = dnsSettings
+//            var ipv4Address: [String] = []
+//            var ipv4Mask: [String] = []
+//            let ipv4AddressIterator = options.getInet4Address()!
+//            while ipv4AddressIterator.hasNext() {
+//                let ipv4Prefix = ipv4AddressIterator.next()!
+//                ipv4Address.append(ipv4Prefix.address())
+//                ipv4Mask.append(ipv4Prefix.mask())
+//            }
 
-            var ipv4Address: [String] = []
-            var ipv4Mask: [String] = []
-            let ipv4AddressIterator = options.getInet4Address()!
-            while ipv4AddressIterator.hasNext() {
-                let ipv4Prefix = ipv4AddressIterator.next()!
-                ipv4Address.append(ipv4Prefix.address())
-                ipv4Mask.append(ipv4Prefix.mask())
-            }
+            // fallback, если вдруг пусто
+//            if ipv4Address.isEmpty {
+//                ipv4Address = ["198.18.0.1"]
+//                ipv4Mask = ["255.255.255.252"]
+//            }
+//
+//            let ipv4Settings = NEIPv4Settings(addresses: ipv4Address, subnetMasks: ipv4Mask)
+//            ipv4Settings.includedRoutes = [NEIPv4Route.default()]
+//            ipv4Settings.excludedRoutes = []
+//            settings.ipv4Settings = ipv4Settings
+//
+//            let inet4RouteAddressIterator = options.getInet4RouteAddress()!
+//            ipv4Routes = [NEIPv4Route.default()]
+//            ipv4ExcludeRoutes = []
+//            if inet4RouteAddressIterator.hasNext() {
+//                while inet4RouteAddressIterator.hasNext() {
+//                    let ipv4RoutePrefix = inet4RouteAddressIterator.next()!
+//                    ipv4Routes.append(NEIPv4Route(destinationAddress: ipv4RoutePrefix.address(), subnetMask: ipv4RoutePrefix.mask()))
+//                }
+//            } else if autoRouteUseSubRangesByDefault {
+//                ipv4Routes.append(NEIPv4Route(destinationAddress: "1.0.0.0", subnetMask: "255.0.0.0"))
+//                ipv4Routes.append(NEIPv4Route(destinationAddress: "2.0.0.0", subnetMask: "254.0.0.0"))
+//                ipv4Routes.append(NEIPv4Route(destinationAddress: "4.0.0.0", subnetMask: "252.0.0.0"))
+//                ipv4Routes.append(NEIPv4Route(destinationAddress: "8.0.0.0", subnetMask: "248.0.0.0"))
+//                ipv4Routes.append(NEIPv4Route(destinationAddress: "16.0.0.0", subnetMask: "240.0.0.0"))
+//                ipv4Routes.append(NEIPv4Route(destinationAddress: "32.0.0.0", subnetMask: "224.0.0.0"))
+//                ipv4Routes.append(NEIPv4Route(destinationAddress: "64.0.0.0", subnetMask: "192.0.0.0"))
+//                ipv4Routes.append(NEIPv4Route(destinationAddress: "128.0.0.0", subnetMask: "128.0.0.0"))
+//            } else {
+//                ipv4Routes.append(NEIPv4Route.default())
+//            }
 
-            let ipv4Settings = NEIPv4Settings(addresses: ipv4Address, subnetMasks: ipv4Mask)
-            var ipv4Routes: [NEIPv4Route] = []
-            var ipv4ExcludeRoutes: [NEIPv4Route] = []
+//            let inet4RouteExcludeAddressIterator = options.getInet4RouteExcludeAddress()!
+//            while inet4RouteExcludeAddressIterator.hasNext() {
+//                let ipv4RoutePrefix = inet4RouteExcludeAddressIterator.next()!
+//                ipv4ExcludeRoutes.append(NEIPv4Route(destinationAddress: ipv4RoutePrefix.address(), subnetMask: ipv4RoutePrefix.mask()))
+//            }
+//            if await SharedPreferences.excludeDefaultRoute.get(), !ipv4Routes.isEmpty {
+//                if !ipv4ExcludeRoutes.contains(where: { it in
+//                    it.destinationAddress == "0.0.0.0" && it.destinationSubnetMask == "255.255.255.254"
+//                }) {
+//                    ipv4ExcludeRoutes.append(NEIPv4Route(destinationAddress: "0.0.0.0", subnetMask: "255.255.255.254"))
+//                }
+//            }
+//            if excludeAPNs, !ipv4Routes.isEmpty {
+//                if !ipv4ExcludeRoutes.contains(where: { it in
+//                    it.destinationAddress == "17.0.0.0" && it.destinationSubnetMask == "255.0.0.0"
+//                }) {
+//                    ipv4ExcludeRoutes.append(NEIPv4Route(destinationAddress: "17.0.0.0", subnetMask: "255.0.0.0"))
+//                }
+//            }
+//            ipv4ExcludeRoutes = []
+//
+//            ipv4Settings.includedRoutes = ipv4Routes
+//            ipv4Settings.excludedRoutes = ipv4ExcludeRoutes
+//            settings.ipv4Settings = ipv4Settings
 
-            let inet4RouteAddressIterator = options.getInet4RouteAddress()!
-            if inet4RouteAddressIterator.hasNext() {
-                while inet4RouteAddressIterator.hasNext() {
-                    let ipv4RoutePrefix = inet4RouteAddressIterator.next()!
-                    ipv4Routes.append(NEIPv4Route(destinationAddress: ipv4RoutePrefix.address(), subnetMask: ipv4RoutePrefix.mask()))
-                }
-            } else if autoRouteUseSubRangesByDefault {
-                ipv4Routes.append(NEIPv4Route(destinationAddress: "1.0.0.0", subnetMask: "255.0.0.0"))
-                ipv4Routes.append(NEIPv4Route(destinationAddress: "2.0.0.0", subnetMask: "254.0.0.0"))
-                ipv4Routes.append(NEIPv4Route(destinationAddress: "4.0.0.0", subnetMask: "252.0.0.0"))
-                ipv4Routes.append(NEIPv4Route(destinationAddress: "8.0.0.0", subnetMask: "248.0.0.0"))
-                ipv4Routes.append(NEIPv4Route(destinationAddress: "16.0.0.0", subnetMask: "240.0.0.0"))
-                ipv4Routes.append(NEIPv4Route(destinationAddress: "32.0.0.0", subnetMask: "224.0.0.0"))
-                ipv4Routes.append(NEIPv4Route(destinationAddress: "64.0.0.0", subnetMask: "192.0.0.0"))
-                ipv4Routes.append(NEIPv4Route(destinationAddress: "128.0.0.0", subnetMask: "128.0.0.0"))
-            } else {
-                ipv4Routes.append(NEIPv4Route.default())
-            }
-
-            let inet4RouteExcludeAddressIterator = options.getInet4RouteExcludeAddress()!
-            while inet4RouteExcludeAddressIterator.hasNext() {
-                let ipv4RoutePrefix = inet4RouteExcludeAddressIterator.next()!
-                ipv4ExcludeRoutes.append(NEIPv4Route(destinationAddress: ipv4RoutePrefix.address(), subnetMask: ipv4RoutePrefix.mask()))
-            }
-            if await SharedPreferences.excludeDefaultRoute.get(), !ipv4Routes.isEmpty {
-                if !ipv4ExcludeRoutes.contains(where: { it in
-                    it.destinationAddress == "0.0.0.0" && it.destinationSubnetMask == "255.255.255.254"
-                }) {
-                    ipv4ExcludeRoutes.append(NEIPv4Route(destinationAddress: "0.0.0.0", subnetMask: "255.255.255.254"))
-                }
-            }
-            if excludeAPNs, !ipv4Routes.isEmpty {
-                if !ipv4ExcludeRoutes.contains(where: { it in
-                    it.destinationAddress == "17.0.0.0" && it.destinationSubnetMask == "255.0.0.0"
-                }) {
-                    ipv4ExcludeRoutes.append(NEIPv4Route(destinationAddress: "17.0.0.0", subnetMask: "255.0.0.0"))
-                }
-            }
-
-            ipv4Settings.includedRoutes = ipv4Routes
-            ipv4Settings.excludedRoutes = ipv4ExcludeRoutes
-            settings.ipv4Settings = ipv4Settings
-
-            var ipv6Address: [String] = []
-            var ipv6Prefixes: [NSNumber] = []
-            let ipv6AddressIterator = options.getInet6Address()!
-            while ipv6AddressIterator.hasNext() {
-                let ipv6Prefix = ipv6AddressIterator.next()!
-                ipv6Address.append(ipv6Prefix.address())
-                ipv6Prefixes.append(NSNumber(value: ipv6Prefix.prefix()))
-            }
-            let ipv6Settings = NEIPv6Settings(addresses: ipv6Address, networkPrefixLengths: ipv6Prefixes)
-            var ipv6Routes: [NEIPv6Route] = []
-            var ipv6ExcludeRoutes: [NEIPv6Route] = []
-
-            let inet6RouteAddressIterator = options.getInet6RouteAddress()!
-            if inet6RouteAddressIterator.hasNext() {
-                while inet6RouteAddressIterator.hasNext() {
-                    let ipv6RoutePrefix = inet6RouteAddressIterator.next()!
-                    ipv6Routes.append(NEIPv6Route(destinationAddress: ipv6RoutePrefix.address(), networkPrefixLength: NSNumber(value: ipv6RoutePrefix.prefix())))
-                }
-            } else if autoRouteUseSubRangesByDefault {
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "100::", networkPrefixLength: 8))
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "200::", networkPrefixLength: 7))
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "400::", networkPrefixLength: 6))
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "800::", networkPrefixLength: 5))
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "1000::", networkPrefixLength: 4))
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "2000::", networkPrefixLength: 3))
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "4000::", networkPrefixLength: 2))
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "8000::", networkPrefixLength: 1))
-            } else {
-                ipv6Routes.append(NEIPv6Route.default())
-            }
-
-            let inet6RouteExcludeAddressIterator = options.getInet6RouteExcludeAddress()!
-            while inet6RouteExcludeAddressIterator.hasNext() {
-                let ipv6RoutePrefix = inet6RouteExcludeAddressIterator.next()!
-                ipv6ExcludeRoutes.append(NEIPv6Route(destinationAddress: ipv6RoutePrefix.address(), networkPrefixLength: NSNumber(value: ipv6RoutePrefix.prefix())))
-            }
-
-            if await SharedPreferences.excludeDefaultRoute.get(), !ipv6Routes.isEmpty {
-                if !ipv6ExcludeRoutes.contains(where: { it in
-                    it.destinationAddress == "::" && it.destinationNetworkPrefixLength == 127
-                }) {
-                    ipv6ExcludeRoutes.append(NEIPv6Route(destinationAddress: "::", networkPrefixLength: 127))
-                }
-            }
-
-            ipv6Settings.includedRoutes = ipv6Routes
-            ipv6Settings.excludedRoutes = ipv6ExcludeRoutes
-            settings.ipv6Settings = ipv6Settings
+//            var ipv6Address: [String] = []
+//            var ipv6Prefixes: [NSNumber] = []
+//            let ipv6AddressIterator = options.getInet6Address()!
+//            while ipv6AddressIterator.hasNext() {
+//                let ipv6Prefix = ipv6AddressIterator.next()!
+//                ipv6Address.append(ipv6Prefix.address())
+//                ipv6Prefixes.append(NSNumber(value: ipv6Prefix.prefix()))
+//            }
+//            let ipv6Settings = NEIPv6Settings(addresses: ipv6Address, networkPrefixLengths: ipv6Prefixes)
+//            var ipv6Routes: [NEIPv6Route] = []
+//            var ipv6ExcludeRoutes: [NEIPv6Route] = []
+//
+//            let inet6RouteAddressIterator = options.getInet6RouteAddress()!
+//            if inet6RouteAddressIterator.hasNext() {
+//                while inet6RouteAddressIterator.hasNext() {
+//                    let ipv6RoutePrefix = inet6RouteAddressIterator.next()!
+//                    ipv6Routes.append(NEIPv6Route(destinationAddress: ipv6RoutePrefix.address(), networkPrefixLength: NSNumber(value: ipv6RoutePrefix.prefix())))
+//                }
+//            } else if autoRouteUseSubRangesByDefault {
+//                ipv6Routes.append(NEIPv6Route(destinationAddress: "100::", networkPrefixLength: 8))
+//                ipv6Routes.append(NEIPv6Route(destinationAddress: "200::", networkPrefixLength: 7))
+//                ipv6Routes.append(NEIPv6Route(destinationAddress: "400::", networkPrefixLength: 6))
+//                ipv6Routes.append(NEIPv6Route(destinationAddress: "800::", networkPrefixLength: 5))
+//                ipv6Routes.append(NEIPv6Route(destinationAddress: "1000::", networkPrefixLength: 4))
+//                ipv6Routes.append(NEIPv6Route(destinationAddress: "2000::", networkPrefixLength: 3))
+//                ipv6Routes.append(NEIPv6Route(destinationAddress: "4000::", networkPrefixLength: 2))
+//                ipv6Routes.append(NEIPv6Route(destinationAddress: "8000::", networkPrefixLength: 1))
+//            } else {
+//                ipv6Routes.append(NEIPv6Route.default())
+//            }
+//
+//            let inet6RouteExcludeAddressIterator = options.getInet6RouteExcludeAddress()!
+//            while inet6RouteExcludeAddressIterator.hasNext() {
+//                let ipv6RoutePrefix = inet6RouteExcludeAddressIterator.next()!
+//                ipv6ExcludeRoutes.append(NEIPv6Route(destinationAddress: ipv6RoutePrefix.address(), networkPrefixLength: NSNumber(value: ipv6RoutePrefix.prefix())))
+//            }
+//
+//            if await SharedPreferences.excludeDefaultRoute.get(), !ipv6Routes.isEmpty {
+//                if !ipv6ExcludeRoutes.contains(where: { it in
+//                    it.destinationAddress == "::" && it.destinationNetworkPrefixLength == 127
+//                }) {
+//                    ipv6ExcludeRoutes.append(NEIPv6Route(destinationAddress: "::", networkPrefixLength: 127))
+//                }
+//            }
+//
+//            ipv6Settings.includedRoutes = ipv6Routes
+//            ipv6Settings.excludedRoutes = ipv6ExcludeRoutes
+//            settings.ipv6Settings = ipv6Settings
         }
 
-        if options.isHTTPProxyEnabled() {
-            let proxySettings = NEProxySettings()
-            let proxyServer = NEProxyServer(address: options.getHTTPProxyServer(), port: Int(options.getHTTPProxyServerPort()))
-            proxySettings.httpServer = proxyServer
-            proxySettings.httpsServer = proxyServer
-            if await SharedPreferences.systemProxyEnabled.get() {
-                proxySettings.httpEnabled = true
-                proxySettings.httpsEnabled = true
-            }
-            var bypassDomains: [String] = []
-            let bypassDomainIterator = options.getHTTPProxyBypassDomain()!
-            while bypassDomainIterator.hasNext() {
-                bypassDomains.append(bypassDomainIterator.next())
-            }
-            if excludeAPNs {
-                if !bypassDomains.contains(where: { it in
-                    it == "push.apple.com"
-                }) {
-                    bypassDomains.append("push.apple.com")
-                }
-            }
-            if !bypassDomains.isEmpty {
-                proxySettings.exceptionList = bypassDomains
-            }
-            var matchDomains: [String] = []
-            let matchDomainIterator = options.getHTTPProxyMatchDomain()!
-            while matchDomainIterator.hasNext() {
-                matchDomains.append(matchDomainIterator.next())
-            }
-            if !matchDomains.isEmpty {
-                proxySettings.matchDomains = matchDomains
-            }
-            settings.proxySettings = proxySettings
-        }
+//        if options.isHTTPProxyEnabled() {
+//            let proxySettings = NEProxySettings()
+//            let proxyServer = NEProxyServer(address: options.getHTTPProxyServer(), port: Int(options.getHTTPProxyServerPort()))
+//            proxySettings.httpServer = proxyServer
+//            proxySettings.httpsServer = proxyServer
+//            if await SharedPreferences.systemProxyEnabled.get() {
+//                proxySettings.httpEnabled = true
+//                proxySettings.httpsEnabled = true
+//            }
+//            var bypassDomains: [String] = []
+//            let bypassDomainIterator = options.getHTTPProxyBypassDomain()!
+//            while bypassDomainIterator.hasNext() {
+//                bypassDomains.append(bypassDomainIterator.next())
+//            }
+//            if excludeAPNs {
+//                if !bypassDomains.contains(where: { it in
+//                    it == "push.apple.com"
+//                }) {
+//                    bypassDomains.append("push.apple.com")
+//                }
+//            }
+//            if !bypassDomains.isEmpty {
+//                proxySettings.exceptionList = bypassDomains
+//            }
+//            var matchDomains: [String] = []
+//            let matchDomainIterator = options.getHTTPProxyMatchDomain()!
+//            while matchDomainIterator.hasNext() {
+//                matchDomains.append(matchDomainIterator.next())
+//            }
+//            if !matchDomains.isEmpty {
+//                proxySettings.matchDomains = matchDomains
+//            }
+//            settings.proxySettings = proxySettings
+//        }
 
         networkSettings = settings
         try await tunnel.setTunnelNetworkSettings(settings)
+
+        tunnel.writeMessage("DNS: \(settings.dnsSettings?.servers ?? [])")
+        tunnel.writeMessage("IPv4 included: \(settings.ipv4Settings?.includedRoutes?.map { "\($0.destinationAddress)/\($0.destinationSubnetMask)" } ?? [])")
+        tunnel.writeMessage("IPv4 excluded: \(settings.ipv4Settings?.excludedRoutes?.map { "\($0.destinationAddress)/\($0.destinationSubnetMask)" } ?? [])")
+        tunnel.writeMessage("Proxy enabled: \(settings.proxySettings != nil)")
+
 
         if let tunFd = tunnel.packetFlow.value(forKeyPath: "socket.fileDescriptor") as? Int32 {
             ret0_.pointee = tunFd

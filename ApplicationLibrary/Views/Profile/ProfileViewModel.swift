@@ -5,7 +5,7 @@ import SwiftUI
 
 @MainActor
 public class ProfileViewModel: BaseViewModel {
-    @Published public var importRemoteProfileRequest: NewProfileView.ImportRequest?
+//    @Published public var importRemoteProfileRequest: NewProfileView.ImportRequest?
     @Published public var importRemoteProfilePresented = false
     @Published public var isUpdating = false
     @Published public var profileList: [ProfilePreview] = []
@@ -46,7 +46,7 @@ public class ProfileViewModel: BaseViewModel {
     }
 
     public func createImportRemoteProfileDialog(_ newValue: LibboxImportRemoteProfile) {
-        importRemoteProfileRequest = .init(name: newValue.name, url: newValue.url)
+//        importRemoteProfileRequest = .init(name: newValue.name, url: newValue.url)
         alert = AlertState(
             title: String(localized: "Import Remote Profile"),
             message: String(localized: "Are you sure to import remote profile \(newValue.name)? You will connect to \(newValue.host) to download the configuration."),

@@ -13,7 +13,7 @@ public struct SettingView: View {
             case app
         #endif
 
-        case core, packetTunnel, onDemandRules, profileOverride, sponsors
+        case core, packetTunnel, onDemandRules, profileOverride
 
         var label: some View {
             Label(title, systemImage: iconImage)
@@ -33,8 +33,6 @@ public struct SettingView: View {
                 return String(localized: "On Demand Rules")
             case .profileOverride:
                 return String(localized: "Profile Override")
-            case .sponsors:
-                return String(localized: "Sponsors")
             }
         }
 
@@ -52,8 +50,6 @@ public struct SettingView: View {
                 return "filemenu.and.selection"
             case .profileOverride:
                 return "square.dashed.inset.filled"
-            case .sponsors:
-                return "heart.fill"
             }
         }
 
@@ -73,8 +69,6 @@ public struct SettingView: View {
                     OnDemandRulesView()
                 case .profileOverride:
                     ProfileOverrideView()
-                case .sponsors:
-                    SponsorsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -109,60 +103,6 @@ public struct SettingView: View {
             #endif
             ForEach([Tabs.core, Tabs.packetTunnel, Tabs.onDemandRules, Tabs.profileOverride]) { it in
                 it.navigationLink
-            }
-            #if !os(tvOS)
-                Section("About") {
-                    Link(destination: URL(string: String(localized: "https://sing-box.sagernet.org/"))!) {
-                        Label("Documentation", systemImage: "doc.on.doc.fill")
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundColor(.accentColor)
-                    .contextMenu {
-                        Link(destination: URL(string: String(localized: "https://sing-box.sagernet.org/changelog/"))!) {
-                            Text("Changelog")
-                        }
-                        Link(destination: URL(string: String(localized: "https://sing-box.sagernet.org/configuration/"))!) {
-                            Text("Configuration")
-                        }
-                    }
-                    Link(destination: URL(string: String("https://github.com/SagerNet/sing-box"))!) {
-                        Label("Source Code", systemImage: "pills.fill")
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundColor(.accentColor)
-                    .contextMenu {
-                        Link(destination: URL(string: String("https://github.com/SagerNet/sing-box/releases"))!) {
-                            Text("Releases")
-                        }
-                    }
-                    RequestReviewButton {
-                        Label("Rate on the App Store", systemImage: "text.bubble.fill")
-                    }
-                    #if os(macOS)
-                        if Variant.useSystemExtension {
-                            Tabs.sponsors.navigationLink
-                        }
-                    #endif
-                }
-            #endif
-            Section("Debug") {
-                FormNavigationLink {
-                    ServiceLogView()
-                } label: {
-                    Label("Service Log", systemImage: "doc.on.clipboard")
-                }
-                FormTextItem("Taiwan Flag Available", "touchid") {
-                    if viewModel.isLoading {
-                        Text("Loading...")
-                            .onAppear {
-                                Task.detached {
-                                    await viewModel.checkTaiwanFlagAvailability()
-                                }
-                            }
-                    } else {
-                        Text(viewModel.taiwanFlagAvailable.toString())
-                    }
-                }
             }
         }
     }

@@ -197,24 +197,24 @@ private struct LogViewContent: View {
             } label: {
                 Label("Log Level", systemImage: "slider.horizontal.3")
             }
-            #if !os(tvOS)
-                Menu {
-                    Button(action: viewModel.copyToClipboard) {
-                        Label("To Clipboard", systemImage: "doc.on.clipboard")
-                    }
-                    Button(action: {
-                        viewModel.prepareLogFile()
-                        viewModel.showFileExporter = true
-                    }, label: {
-                        Label("To File", systemImage: "arrow.down.doc")
-                    })
-                    Button(action: viewModel.prepareLogFile) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
-                } label: {
-                    Label("Save", systemImage: "square.and.arrow.down")
-                }
-            #endif
+//            #if !os(tvOS)
+//                Menu {
+//                    Button(action: viewModel.copyToClipboard) {
+//                        Label("To Clipboard", systemImage: "doc.on.clipboard")
+//                    }
+//                    Button(action: {
+//                        viewModel.prepareLogFile()
+//                        viewModel.showFileExporter = true
+//                    }, label: {
+//                        Label("To File", systemImage: "arrow.down.doc")
+//                    })
+//                    Button(action: viewModel.prepareLogFile) {
+//                        Label("Share", systemImage: "square.and.arrow.up")
+//                    }
+//                } label: {
+//                    Label("Save", systemImage: "square.and.arrow.down")
+//                }
+//            #endif
             Button(role: .destructive, action: viewModel.clearLogs) {
                 Label(NSLocalizedString("Clear Logs", comment: "Clear all logs"), systemImage: "trash")
             }

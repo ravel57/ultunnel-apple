@@ -88,9 +88,9 @@ public struct ProfileCard: View {
                 .sheet(isPresented: $viewModel.showProfilePicker) {
                     profilePickerSheet
                 }
-                .sheet(item: $viewModel.profileToEdit) { profile in
-                    editProfileSheet(for: profile)
-                }
+//                .sheet(item: $viewModel.profileToEdit) { profile in
+//                    editProfileSheet(for: profile)
+//                }
             #if os(iOS)
                 .sheet(isPresented: $viewModel.showQRCode) {
                     if let profile = selectedProfile, let remoteURL = profile.remoteURL {
@@ -152,7 +152,7 @@ public struct ProfileCard: View {
     @ViewBuilder
     private func actionButtonsRow(for profile: ProfilePreview) -> some View {
         HStack(spacing: actionButtonSpacing) {
-            editButton(for: profile)
+//            editButton(for: profile)
 
             if profile.type == .remote {
                 updateButton(for: profile)
@@ -162,17 +162,17 @@ public struct ProfileCard: View {
         }
     }
 
-    @ViewBuilder
-    private func editButton(for profile: ProfilePreview) -> some View {
-        Button {
-            viewModel.profileToEdit = profile.origin
-        } label: {
-            Image(systemName: "pencil")
-                .font(.system(size: 16))
-        }
-        .buttonStyle(.plain)
-        .actionButtonStyle()
-    }
+//    @ViewBuilder
+//    private func editButton(for profile: ProfilePreview) -> some View {
+//        Button {
+//            viewModel.profileToEdit = profile.origin
+//        } label: {
+//            Image(systemName: "pencil")
+//                .font(.system(size: 16))
+//        }
+//        .buttonStyle(.plain)
+//        .actionButtonStyle()
+//    }
 
     @ViewBuilder
     private func updateButton(for profile: ProfilePreview) -> some View {
@@ -243,39 +243,39 @@ public struct ProfileCard: View {
                 .actionButtonStyle()
             }
         #else
-            Menu {
-                Button {
-                    viewModel.shareItemType = .file
-                } label: {
-                    Label("Share File", systemImage: "doc")
-                }
-
-                if profile.type == .remote {
-                    Button {
-                        viewModel.showQRCode = true
-                    } label: {
-                        Label("Share URL as QR Code", systemImage: "qrcode")
-                    }
-                }
-
-                Button {
-                    viewModel.shareItemType = .json
-                } label: {
-                    Label("Share Content JSON File", systemImage: "curlybraces")
-                }
-            } label: {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 16))
-            }
-            .menuIndicator(.hidden)
-            .foregroundStyle(.primary)
-            .menuStyle(.borderlessButton)
-            .actionButtonStyle()
-            .onChange(of: viewModel.shareItemType) { shareItemType in
-                guard let shareItemType else { return }
-                viewModel.shareItemType = nil
-                shareProfile(profile, type: shareItemType)
-            }
+//            Menu {
+//                Button {
+//                    viewModel.shareItemType = .file
+//                } label: {
+//                    Label("Share File", systemImage: "doc")
+//                }
+//
+//                if profile.type == .remote {
+//                    Button {
+//                        viewModel.showQRCode = true
+//                    } label: {
+//                        Label("Share URL as QR Code", systemImage: "qrcode")
+//                    }
+//                }
+//
+//                Button {
+//                    viewModel.shareItemType = .json
+//                } label: {
+//                    Label("Share Content JSON File", systemImage: "curlybraces")
+//                }
+//            } label: {
+//                Image(systemName: "square.and.arrow.up")
+//                    .font(.system(size: 16))
+//            }
+//            .menuIndicator(.hidden)
+//            .foregroundStyle(.primary)
+//            .menuStyle(.borderlessButton)
+//            .actionButtonStyle()
+//            .onChange(of: viewModel.shareItemType) { shareItemType in
+//                guard let shareItemType else { return }
+//                viewModel.shareItemType = nil
+//                shareProfile(profile, type: shareItemType)
+//            }
             #if os(macOS)
             .background(ViewAnchor { viewModel.shareButtonView = $0 })
             .popover(isPresented: $viewModel.showQRCode, arrowEdge: .bottom) {
@@ -334,14 +334,14 @@ public struct ProfileCard: View {
     @ViewBuilder
     private func profileInfo(for profile: ProfilePreview) -> some View {
         HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                Image(systemName: profile.type == .remote ? "cloud.fill" : "doc.fill")
-                    .font(.system(size: 12))
-                    .foregroundColor(.secondary)
-                Text(profile.type == .remote ? "Remote" : "Local")
-                    .font(.caption)
-                    .foregroundColor(.primary)
-            }
+//            HStack(spacing: 4) {
+//                Image(systemName: profile.type == .remote ? "cloud.fill" : "doc.fill")
+//                    .font(.system(size: 12))
+//                    .foregroundColor(.secondary)
+//                Text(profile.type == .remote ? "Remote" : "Local")
+//                    .font(.caption)
+//                    .foregroundColor(.primary)
+//            }
 
             if profile.type == .remote, let lastUpdated = profile.lastUpdated {
                 HStack(spacing: 4) {
@@ -375,23 +375,23 @@ public struct ProfileCard: View {
             .modifier(OpaqueSheetBackground())
         }
 
-        @ViewBuilder
-        private func editProfileSheet(for profile: Profile) -> some View {
-            #if os(macOS)
-                NavigationSheet {
-                    EditProfileView()
-                        .environmentObject(profile)
-                        .environmentObject(environments)
-                }
-                .frame(minWidth: 500, minHeight: 400)
-            #else
-                NavigationSheet(title: "Edit Profile") {
-                    EditProfileView()
-                        .environmentObject(profile)
-                        .environmentObject(environments)
-                }
-            #endif
-        }
+//        @ViewBuilder
+//        private func editProfileSheet(for profile: Profile) -> some View {
+//            #if os(macOS)
+//                NavigationSheet {
+//                    EditProfileView()
+//                        .environmentObject(profile)
+//                        .environmentObject(environments)
+//                }
+//                .frame(minWidth: 500, minHeight: 400)
+//            #else
+//                NavigationSheet(title: "Edit Profile") {
+//                    EditProfileView()
+//                        .environmentObject(profile)
+//                        .environmentObject(environments)
+//                }
+//            #endif
+//        }
     #endif
 }
 

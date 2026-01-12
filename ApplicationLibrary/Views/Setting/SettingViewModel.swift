@@ -3,7 +3,6 @@ import SwiftUI
 
 @MainActor
 final class SettingViewModel: BaseViewModel {
-    @Published var taiwanFlagAvailable = false
 
     override init() {
         super.init()
@@ -18,7 +17,6 @@ final class SettingViewModel: BaseViewModel {
             available = !DeviceCensorship.isChinaDevice()
         }
         await MainActor.run {
-            taiwanFlagAvailable = available
             isLoading = false
         }
     }

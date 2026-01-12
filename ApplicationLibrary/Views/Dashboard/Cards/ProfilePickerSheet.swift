@@ -58,11 +58,11 @@ struct ProfilePickerSheet: View {
                     }
                 }
                 .sheet(item: $profileToEdit) { profile in
-                    NavigationSheet(title: "Edit Profile") {
-                        EditProfileView()
-                            .environmentObject(profile)
-                            .environmentObject(environments)
-                    }
+//                    NavigationSheet(title: "Edit Profile") {
+//                        EditProfileView()
+//                            .environmentObject(profile)
+//                            .environmentObject(environments)
+//                    }
                 }
                 .alert($alert)
         }
@@ -112,22 +112,22 @@ struct ProfilePickerSheet: View {
 
         private var legacyIOSBody: some View {
             legacyListContent
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(editMode.isEditing ? "Done" : "Edit") {
-                            withAnimation {
-                                editMode = editMode.isEditing ? .inactive : .active
-                            }
-                        }
-                    }
-                }
-                .sheet(item: $profileToEdit) { profile in
-                    NavigationSheet(title: "Edit Profile") {
-                        EditProfileView()
-                            .environmentObject(profile)
-                            .environmentObject(environments)
-                    }
-                }
+//                .toolbar {
+//                    ToolbarItem(placement: .primaryAction) {
+//                        Button(editMode.isEditing ? "Done" : "Edit") {
+//                            withAnimation {
+//                                editMode = editMode.isEditing ? .inactive : .active
+//                            }
+//                        }
+//                    }
+//                }
+//                .sheet(item: $profileToEdit) { profile in
+//                    NavigationSheet(title: "Edit Profile") {
+//                        EditProfileView()
+//                            .environmentObject(profile)
+//                            .environmentObject(environments)
+//                    }
+//                }
                 .alert($alert)
         }
     #endif
@@ -605,15 +605,15 @@ private struct ProfilePickerRow: View {
                             Label("Update", systemImage: "arrow.clockwise")
                         }
 
-                        Menu {
-                            Button {
-                                showQRCode = true
-                            } label: {
-                                Label("Share URL as QR Code", systemImage: "qrcode")
-                            }
-                        } label: {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                        }
+//                        Menu {
+//                            Button {
+//                                showQRCode = true
+//                            } label: {
+//                                Label("Share URL as QR Code", systemImage: "qrcode")
+//                            }
+//                        } label: {
+//                            Label("Share", systemImage: "square.and.arrow.up")
+//                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -803,9 +803,9 @@ private struct ProfilePickerRow: View {
                 }
             }
 
-            #if !os(tvOS)
-                shareMenu
-            #endif
+//            #if !os(tvOS)
+//                shareMenu
+//            #endif
         } label: {
             Group {
                 if isUpdating {
@@ -831,50 +831,50 @@ private struct ProfilePickerRow: View {
         #endif
     }
 
-    #if !os(tvOS)
-        @ViewBuilder
-        private var shareMenu: some View {
-            Menu {
-                #if os(macOS)
-                    Button {
-                        shareItemType = .file
-                    } label: {
-                        Label("Share File", systemImage: "doc")
-                    }
-                #else
-                    ShareButtonCompat($alert) {
-                        Label("Share File", systemImage: "doc")
-                    } itemURL: {
-                        try profile.origin.toContent().generateShareFile()
-                    }
-                #endif
-
-                if profile.type == .remote {
-                    Button {
-                        showQRCode = true
-                    } label: {
-                        Label("Share URL as QR Code", systemImage: "qrcode")
-                    }
-                }
-
-                #if os(macOS)
-                    Button {
-                        shareItemType = .json
-                    } label: {
-                        Label("Share Content JSON File", systemImage: "curlybraces")
-                    }
-                #else
-                    ShareButtonCompat($alert) {
-                        Label("Share Content JSON File", systemImage: "curlybraces")
-                    } itemURL: {
-                        try profile.origin.read().generateShareFile(name: "\(profile.name).json")
-                    }
-                #endif
-            } label: {
-                Label("Share", systemImage: "square.and.arrow.up")
-            }
-        }
-    #endif
+//    #if !os(tvOS)
+//        @ViewBuilder
+//        private var shareMenu: some View {
+//            Menu {
+//                #if os(macOS)
+//                    Button {
+//                        shareItemType = .file
+//                    } label: {
+//                        Label("Share File", systemImage: "doc")
+//                    }
+//                #else
+//                    ShareButtonCompat($alert) {
+//                        Label("Share File", systemImage: "doc")
+//                    } itemURL: {
+//                        try profile.origin.toContent().generateShareFile()
+//                    }
+//                #endif
+//
+//                if profile.type == .remote {
+//                    Button {
+//                        showQRCode = true
+//                    } label: {
+//                        Label("Share URL as QR Code", systemImage: "qrcode")
+//                    }
+//                }
+//
+//                #if os(macOS)
+//                    Button {
+//                        shareItemType = .json
+//                    } label: {
+//                        Label("Share Content JSON File", systemImage: "curlybraces")
+//                    }
+//                #else
+//                    ShareButtonCompat($alert) {
+//                        Label("Share Content JSON File", systemImage: "curlybraces")
+//                    } itemURL: {
+//                        try profile.origin.read().generateShareFile(name: "\(profile.name).json")
+//                    }
+//                #endif
+//            } label: {
+//                Label("Share", systemImage: "square.and.arrow.up")
+//            }
+//        }
+//    #endif
 
     private var profileInfo: some View {
         HStack(spacing: 8) {
@@ -1065,7 +1065,7 @@ private struct ProfilePickerRow: View {
 
                 Spacer()
 
-                rowMenu
+//                rowMenu
             }
             .sheet(isPresented: $showQRCode) {
                 if let remoteURL = profile.remoteURL {
@@ -1074,70 +1074,70 @@ private struct ProfilePickerRow: View {
             }
         }
 
-        private var rowMenu: some View {
-            Menu {
-                Button {
-                    onEdit()
-                } label: {
-                    Label("Edit", systemImage: "pencil")
-                }
+//        private var rowMenu: some View {
+//            Menu {
+//                Button {
+//                    onEdit()
+//                } label: {
+//                    Label("Edit", systemImage: "pencil")
+//                }
+//
+//                if profile.type == .remote {
+//                    Button {
+//                        isUpdating = true
+//                        Task {
+//                            await onUpdate()
+//                            isUpdating = false
+//                        }
+//                    } label: {
+//                        Label("Update", systemImage: "arrow.clockwise")
+//                    }
+//                }
+//
+//                shareMenu
+//            } label: {
+//                Group {
+//                    if isUpdating {
+//                        ProgressView()
+//                            .scaleEffect(0.8)
+//                    } else {
+//                        Image(systemName: "ellipsis")
+//                            .font(.system(size: 16))
+//                            .foregroundStyle(.secondary)
+//                    }
+//                }
+//                .frame(width: 32, height: 32)
+//                .contentShape(Rectangle())
+//            }
+//            .buttonStyle(.plain)
+//        }
 
-                if profile.type == .remote {
-                    Button {
-                        isUpdating = true
-                        Task {
-                            await onUpdate()
-                            isUpdating = false
-                        }
-                    } label: {
-                        Label("Update", systemImage: "arrow.clockwise")
-                    }
-                }
-
-                shareMenu
-            } label: {
-                Group {
-                    if isUpdating {
-                        ProgressView()
-                            .scaleEffect(0.8)
-                    } else {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 16))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 32, height: 32)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-
-        @ViewBuilder
-        private var shareMenu: some View {
-            Menu {
-                ShareButtonCompat($alert) {
-                    Label("Share File", systemImage: "doc")
-                } itemURL: {
-                    try profile.origin.toContent().generateShareFile()
-                }
-
-                if profile.type == .remote {
-                    Button {
-                        showQRCode = true
-                    } label: {
-                        Label("Share URL as QR Code", systemImage: "qrcode")
-                    }
-                }
-
-                ShareButtonCompat($alert) {
-                    Label("Share Content JSON File", systemImage: "curlybraces")
-                } itemURL: {
-                    try profile.origin.read().generateShareFile(name: "\(profile.name).json")
-                }
-            } label: {
-                Label("Share", systemImage: "square.and.arrow.up")
-            }
-        }
+//        @ViewBuilder
+//        private var shareMenu: some View {
+//            Menu {
+//                ShareButtonCompat($alert) {
+//                    Label("Share File", systemImage: "doc")
+//                } itemURL: {
+//                    try profile.origin.toContent().generateShareFile()
+//                }
+//
+//                if profile.type == .remote {
+//                    Button {
+//                        showQRCode = true
+//                    } label: {
+//                        Label("Share URL as QR Code", systemImage: "qrcode")
+//                    }
+//                }
+//
+//                ShareButtonCompat($alert) {
+//                    Label("Share Content JSON File", systemImage: "curlybraces")
+//                } itemURL: {
+//                    try profile.origin.read().generateShareFile(name: "\(profile.name).json")
+//                }
+//            } label: {
+//                Label("Share", systemImage: "square.and.arrow.up")
+//            }
+//        }
 
         private var profileInfo: some View {
             HStack(spacing: 8) {

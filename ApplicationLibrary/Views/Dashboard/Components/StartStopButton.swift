@@ -18,7 +18,12 @@ public struct StartStopButton: View {
                         Label("Stop", systemImage: "stop.fill")
                     #endif
                 }
-                .labelStyle(.iconOnly)
+                #if os(iOS)
+                    .modifier(IconOnlyOnIOS26LabelStyleModifier())
+                    .accessibilityLabel("Stop")
+                #else
+                    .labelStyle(.iconOnly)
+                #endif
             } else if let profile = environments.extensionProfile {
                 ToggleConnectionButton().environmentObject(profile)
             } else {
@@ -29,8 +34,13 @@ public struct StartStopButton: View {
                         Label("Start", systemImage: "play.fill")
                     #endif
                 }
-                .labelStyle(.iconOnly)
-                .disabled(true)
+                #if os(iOS)
+                    .modifier(IconOnlyOnIOS26LabelStyleModifier())
+                    .accessibilityLabel("Start")
+                #else
+                    .labelStyle(.iconOnly)
+                #endif
+                    .disabled(true)
             }
         }
         .disabled(environments.emptyProfiles)
@@ -101,9 +111,13 @@ public struct StartStopButton: View {
                     .animation(.spring(response: 0.35, dampingFraction: 0.75), value: profile.status.isConnectedStrict)
                 #endif
             }
-            .labelStyle(.iconOnly)
+            //.labelStyle(.iconOnly)
             #if os(iOS)
+                .modifier(IconOnlyOnIOS26LabelStyleModifier())
                 .modifier(PrimaryTintModifier())
+                .accessibilityLabel(profile.status.isConnected ? "Stop" : "Start")
+            #else
+                .labelStyle(.iconOnly)
             #endif
                 .disabled(!profile.status.isEnabled)
                 .alert($alert)
@@ -180,6 +194,16 @@ public struct StartStopButton: View {
 }
 
 #if os(iOS)
+    private struct IconOnlyOnIOS26LabelStyleModifier: ViewModifier {
+        func body(content: Content) -> some View {
+            if #available(iOS 26.0, *), !Variant.debugNoIOS26 {
+                content.labelStyle(.iconOnly)
+            } else {
+                content.labelStyle(.titleAndIcon)
+            }
+        }
+    }
+
     private struct PrimaryTintModifier: ViewModifier {
         func body(content: Content) -> some View {
             if #available(iOS 26.0, *), !Variant.debugNoIOS26 {

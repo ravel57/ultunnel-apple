@@ -1,5 +1,4 @@
 import AppKit
-import CodeEditLanguages
 import CodeEditSourceEditor
 import CodeEditTextView
 import SwiftUI

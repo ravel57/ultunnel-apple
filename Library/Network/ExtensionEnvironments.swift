@@ -41,7 +41,17 @@ public class ExtensionEnvironments: ObservableObject {
         guard let profile = extensionProfile else {
             return
         }
-        if profile.status.isConnected, !commandClient.isConnected {
+
+        guard profile.status.isConnected else {
+            return
+        }
+
+        guard !commandClient.isConnected else {
+            return
+        }
+
+        Task {
+            try? await Task.sleep(nanoseconds: 500_000_000) // 0.5 сек
             commandClient.connect()
         }
     }

@@ -4,9 +4,10 @@ import NetworkExtension
 
 public class ExtensionProfile: ObservableObject {
     public static let controlKind = "ru.ravel57.ultunnel.ios.widget.ServiceToggle"
+    private static let providerId = "ru.ravel57.ultunnel.ios.ultunnel-tunnel"
 
     private let manager: NEVPNManager
-    private var connection: NEVPNConnection
+    public private(set) var connection: NEVPNConnection
     private var observer: Any?
 
     @Published public var status: NEVPNStatus
@@ -59,15 +60,38 @@ public class ExtensionProfile: ObservableObject {
         try await connection.fetchLastDisconnectError()
     }
 
+
+    func dumpManagers() async {
+        do {
+            let managers = try await NETunnelProviderManager.loadAllFromPreferences()
+            print("VPN managers:", managers.count)
+            for (i, m) in managers.enumerated() {
+                let p = m.protocolConfiguration as? NETunnelProviderProtocol
+                print(i,
+                    "enabled=\(m.isEnabled)",
+                    "desc=\(m.localizedDescription ?? "nil")",
+                    "providerId=\(p?.providerBundleIdentifier ?? "nil")",
+                    "server=\(p?.serverAddress ?? "nil")")
+            }
+        } catch {
+            print("loadAllFromPreferences error:", error)
+        }
+    }
+
     public func start() async throws {
+        print("asdasdasdadadadadad")
+        await dumpManagers()
         await fetchProfile()
-        manager.isEnabled = true
+        guard let tunnelManager = manager as? NETunnelProviderManager else {
+            throw NSError(domain: "Expected NETunnelProviderManager", code: 0)
+        }
+        tunnelManager.isEnabled = true
         if await SharedPreferences.alwaysOn.get() {
-            manager.isOnDemandEnabled = true
+            tunnelManager.isOnDemandEnabled = true
             setOnDemandRules()
         }
         #if !os(tvOS)
-            if let protocolConfiguration = manager.protocolConfiguration {
+            if let protocolConfiguration = tunnelManager.protocolConfiguration {
                 let includeAllNetworks = await SharedPreferences.includeAllNetworks.get()
                 protocolConfiguration.includeAllNetworks = includeAllNetworks
                 if #available(iOS 16.4, macOS 13.3, *) {
@@ -75,17 +99,55 @@ public class ExtensionProfile: ObservableObject {
                 }
             }
         #endif
-        try await manager.saveToPreferences()
-        #if os(macOS)
-            if Variant.useSystemExtension {
-                try manager.connection.startVPNTunnel(options: [
-                    "username": NSString(string: NSUserName()),
-                ])
-                return
+        try await tunnelManager.saveToPreferences()
+        try await tunnelManager.loadFromPreferences()
+        NSLog("🔵 startVPNTunnel CALLED")
+        do {
+            try tunnelManager.connection.startVPNTunnel()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                self.dumpAppGroupFiles()
             }
-        #endif
-        try manager.connection.startVPNTunnel()
+        } catch {
+            NSLog("❌ startVPNTunnel error: \(error.localizedDescription)")
+            if #available(iOS 16.0, *) {
+                try? await tunnelManager.connection.fetchLastDisconnectError()
+            }
+            throw error
+        }
     }
+
+    func dumpAppGroupFiles() {
+        guard let groupURL = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: "group.ru.ravel57.ultunnel.ios")
+        else {
+            print("AppGroup not found")
+            return
+        }
+
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: groupURL.path)) ?? []
+        print("AppGroup files:", files.sorted())
+    }
+
+
+    //    func ensureManager() async throws -> NETunnelProviderManager {
+//        let managers = try await NETunnelProviderManager.loadAllFromPreferences()
+//        if let m = managers.first { return m }
+//        return NETunnelProviderManager()
+//    }
+//
+//    func setupAndSaveVPN() async throws {
+//        let manager = try await ensureManager()
+//
+//        let proto = NETunnelProviderProtocol()
+//        proto.providerBundleIdentifier = "ru.ravel57.ultunnel.ios.ultunnel-tunnel"
+//        proto.serverAddress = "ultunnel"
+//        manager.protocolConfiguration = proto
+//        manager.localizedDescription = "Ultunnel"
+//        manager.isEnabled = true
+//
+//        try await manager.saveToPreferences()
+//        try await manager.loadFromPreferences()
+//    }
 
     public func fetchProfile() async {
         do {
@@ -123,25 +185,53 @@ public class ExtensionProfile: ObservableObject {
 
     public static func load() async throws -> ExtensionProfile? {
         let managers = try await NETunnelProviderManager.loadAllFromPreferences()
-        if managers.isEmpty {
-            return nil
+        if let existing = managers.first(where: { m in
+            guard let p = m.protocolConfiguration as? NETunnelProviderProtocol else { return false }
+            return p.providerBundleIdentifier == providerId
+        }) {
+            return ExtensionProfile(existing)
         }
-        let profile = ExtensionProfile(managers[0])
-        return profile
-    }
-
-    public static func install() async throws {
         let manager = NETunnelProviderManager()
         manager.localizedDescription = Variant.applicationName
-        let tunnelProtocol = NETunnelProviderProtocol()
-        if Variant.useSystemExtension {
-            tunnelProtocol.providerBundleIdentifier = "\(FilePath.packageName).system"
-        } else {
-            tunnelProtocol.providerBundleIdentifier = "\(FilePath.packageName).extension"
-        }
-        tunnelProtocol.serverAddress = "ultunnel"
-        manager.protocolConfiguration = tunnelProtocol
+        let proto = NETunnelProviderProtocol()
+        proto.providerBundleIdentifier = providerId
+        proto.serverAddress = "ultunnel"
+        manager.protocolConfiguration = proto
         manager.isEnabled = true
         try await manager.saveToPreferences()
+        try await manager.loadFromPreferences()
+        return ExtensionProfile(manager)
     }
+
+//    public static func load() async throws -> ExtensionProfile? {
+//        let managers = try await NETunnelProviderManager.loadAllFromPreferences()
+//        let manager = managers.first ?? NETunnelProviderManager()
+//        manager.isEnabled = true
+//        try await manager.saveToPreferences()
+//        try await manager.loadFromPreferences()
+//        NSLog("🔵 startVPNTunnel CALLED")
+//        try manager.connection.startVPNTunnel()
+//        if managers.isEmpty {
+//            return nil
+//        }
+//        let profile = ExtensionProfile(managers[0])
+//        return profile
+//    }
+
+    public static func install() async throws {
+        let managers = try await NETunnelProviderManager.loadAllFromPreferences()
+        for m in managers {
+            try await m.removeFromPreferences()
+        }
+        let manager = NETunnelProviderManager()
+        manager.localizedDescription = Variant.applicationName
+        let proto = NETunnelProviderProtocol()
+        proto.providerBundleIdentifier = providerId
+        proto.serverAddress = "ultunnel"
+        manager.protocolConfiguration = proto
+        manager.isEnabled = true
+        try await manager.saveToPreferences()
+        try await manager.loadFromPreferences()
+    }
+
 }

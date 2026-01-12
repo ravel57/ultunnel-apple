@@ -27,7 +27,7 @@ public struct EditProfileView: View {
             }
 
             Picker(selection: $profile.type) {
-                Text("Local").tag(ProfileType.local)
+//                Text("Local").tag(ProfileType.local)
                 Text("iCloud").tag(ProfileType.icloud)
                 Text("Remote").tag(ProfileType.remote)
             } label: {
@@ -122,8 +122,8 @@ public struct EditProfileView: View {
                     }
                 }
             #endif
-                .alert($viewModel.alert)
-                .navigationTitle("Edit Profile")
+//                .alert($viewModel.alert)
+//                .navigationTitle("Edit Profile")
         }
     #endif
 }

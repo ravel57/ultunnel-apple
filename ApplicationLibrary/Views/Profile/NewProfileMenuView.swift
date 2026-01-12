@@ -10,8 +10,8 @@ public struct NewProfileMenuView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var alert: AlertState?
     @State private var showFileImporter = false
-    @State private var importRequest: NewProfileView.ImportRequest?
-    @State private var localImportRequest: NewProfileView.LocalImportRequest?
+//    @State private var importRequest: NewProfileView.ImportRequest?
+//    @State private var localImportRequest: NewProfileView.LocalImportRequest?
     #if os(iOS)
         @State private var showQRScanner = false
     #elseif os(tvOS)
@@ -25,8 +25,8 @@ public struct NewProfileMenuView: View {
     public var body: some View {
         #if os(macOS)
             macOSBody
-        #else
-            otherBody
+//        #else
+//            otherBody
         #endif
     }
 
@@ -79,52 +79,52 @@ public struct NewProfileMenuView: View {
         }
     #endif
 
-    private var otherBody: some View {
-        Group {
-            if let request = importRequest {
-                NewProfileView(request, onSuccess: { profile in
-                    await SharedPreferences.selectedProfileID.set(profile.mustID)
-                    dismiss()
-                })
-                .environmentObject(environments)
-            } else if let request = localImportRequest {
-                NewProfileView(localImportRequest: request, onSuccess: { profile in
-                    await SharedPreferences.selectedProfileID.set(profile.mustID)
-                    dismiss()
-                })
-                .environmentObject(environments)
-            } else {
-                menuContent
-            }
-        }
-        .navigationTitle("New Profile")
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-        #endif
-            .alert($alert)
-        #if os(tvOS)
-            .onChange(of: importCompleted) { newValue in
-                if newValue {
-                    dismiss()
-                }
-            }
-        #else
-            .fileImporter(
-                    isPresented: $showFileImporter,
-                    allowedContentTypes: [.profile, .json],
-                    allowsMultipleSelection: false
-                ) { result in
-                    handleFileImport(result)
-                }
-        #endif
-        #if os(iOS)
-        .sheet(isPresented: $showQRScanner) {
-            QRCodeScannerView { remoteProfile in
-                importRequest = NewProfileView.ImportRequest(name: remoteProfile.name, url: remoteProfile.url)
-            }
-        }
-        #endif
-    }
+//    private var otherBody: some View {
+//        Group {
+//            if let request = importRequest {
+//                NewProfileView(request, onSuccess: { profile in
+//                    await SharedPreferences.selectedProfileID.set(profile.mustID)
+//                    dismiss()
+//                })
+//                .environmentObject(environments)
+//            } else if let request = localImportRequest {
+//                NewProfileView(localImportRequest: request, onSuccess: { profile in
+//                    await SharedPreferences.selectedProfileID.set(profile.mustID)
+//                    dismiss()
+//                })
+//                .environmentObject(environments)
+//            } else {
+//                menuContent
+//            }
+//        }
+//        .navigationTitle("New Profile")
+//        #if os(iOS)
+//            .navigationBarTitleDisplayMode(.inline)
+//        #endif
+//            .alert($alert)
+//        #if os(tvOS)
+//            .onChange(of: importCompleted) { newValue in
+//                if newValue {
+//                    dismiss()
+//                }
+//            }
+//        #else
+//            .fileImporter(
+//                    isPresented: $showFileImporter,
+//                    allowedContentTypes: [.profile, .json],
+//                    allowsMultipleSelection: false
+//                ) { result in
+//                    handleFileImport(result)
+//                }
+//        #endif
+//        #if os(iOS)
+//        .sheet(isPresented: $showQRScanner) {
+//            QRCodeScannerView { remoteProfile in
+//                importRequest = NewProfileView.ImportRequest(name: remoteProfile.name, url: remoteProfile.url)
+//            }
+//        }
+//        #endif
+//    }
 
     private var menuContent: some View {
         FormView {
@@ -162,16 +162,16 @@ public struct NewProfileMenuView: View {
                     } label: {
                         Label("Create Manually", systemImage: "square.and.pencil")
                     }
-                #else
-                    FormNavigationLink {
-                        NewProfileView(onSuccess: { profile in
-                            await SharedPreferences.selectedProfileID.set(profile.mustID)
-                            dismiss()
-                        })
-                        .environmentObject(environments)
-                    } label: {
-                        Label("Create Manually", systemImage: "square.and.pencil")
-                    }
+//                #else
+//                    FormNavigationLink {
+//                        NewProfileView(onSuccess: { profile in
+//                            await SharedPreferences.selectedProfileID.set(profile.mustID)
+//                            dismiss()
+//                        })
+//                        .environmentObject(environments)
+//                    } label: {
+//                        Label("Create Manually", systemImage: "square.and.pencil")
+//                    }
                 #endif
             }
         }
@@ -185,7 +185,7 @@ public struct NewProfileMenuView: View {
 
                 if url.pathExtension.lowercased() == "json" {
                     let fileName = url.deletingPathExtension().lastPathComponent
-                    localImportRequest = NewProfileView.LocalImportRequest(name: fileName, fileURL: url)
+//                    localImportRequest = NewProfileView.LocalImportRequest(name: fileName, fileURL: url)
                 } else {
                     _ = url.startAccessingSecurityScopedResource()
                     defer { url.stopAccessingSecurityScopedResource() }

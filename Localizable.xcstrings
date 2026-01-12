@@ -37,16 +37,6 @@
     "%lld Profiles" : {
 
     },
-    "%lld Profiles" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个配置"
-          }
-        }
-      }
-    },
     "↑ %@" : {
       "shouldTranslate" : false
     },
@@ -72,6 +62,7 @@
       "shouldTranslate" : false
     },
     "About" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -252,6 +243,7 @@
       }
     },
     "Changelog" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -262,6 +254,7 @@
       }
     },
     "Choose" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -333,6 +326,7 @@
       }
     },
     "Configuration" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -351,9 +345,6 @@
           }
         }
       }
-    },
-    "Connecting..." : {
-
     },
     "Connection" : {
       "localizations" : {
@@ -407,6 +398,7 @@
       }
     },
     "Create" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -427,6 +419,7 @@
       }
     },
     "Create New" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -518,7 +511,6 @@
       }
     },
     "Deprecated Warning" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -559,7 +551,6 @@
       }
     },
     "Do not enforce memory limits on ultunnel. Will cause OOM on non-jailbroken iOS and tvOS devices." : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -568,9 +559,6 @@
           }
         }
       }
-    },
-    "Do not enforce memory limits on ultunnel. Will cause OOM on non-jailbroken iOS and tvOS devices." : {
-
     },
     "Do not show warnings about usages of deprecated features." : {
       "localizations" : {
@@ -788,6 +776,7 @@
       }
     },
     "File" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -798,6 +787,7 @@
       }
     },
     "File Path" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -902,17 +892,8 @@
         }
       }
     },
-    "https://ultunnel.sagernet.org/" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://sing-box.sagernet.org/zh/"
-          }
-        }
-      }
-    },
     "https://sing-box.sagernet.org/changelog/" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -923,11 +904,23 @@
       }
     },
     "https://sing-box.sagernet.org/configuration/" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "https://sing-box.sagernet.org/zh/configuration/"
+          }
+        }
+      }
+    },
+    "https://ultunnel.sagernet.org/" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://sing-box.sagernet.org/zh/"
           }
         }
       }
@@ -1213,6 +1206,7 @@
       }
     },
     "Missing path" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1223,6 +1217,7 @@
       }
     },
     "Missing profile name" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1233,6 +1228,7 @@
       }
     },
     "Missing URL" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1475,7 +1471,6 @@
       }
     },
     "Profiles" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1517,6 +1512,7 @@
       }
     },
     "Rate on the App Store" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1535,9 +1531,6 @@
           }
         }
       }
-    },
-    "Releases" : {
-      "shouldTranslate" : false
     },
     "Remote" : {
       "localizations" : {
@@ -1641,7 +1634,6 @@
       }
     },
     "Service Error" : {
-      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1692,6 +1684,7 @@
       }
     },
     "Share" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1702,6 +1695,7 @@
       }
     },
     "Share Content JSON File" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1712,6 +1706,7 @@
       }
     },
     "Share File" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1772,6 +1767,7 @@
       }
     },
     "Source Code" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1895,6 +1891,7 @@
       "shouldTranslate" : false
     },
     "Taiwan Flag Available" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1935,6 +1932,7 @@
       }
     },
     "To Clipboard" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1945,6 +1943,7 @@
       }
     },
     "To File" : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1955,6 +1954,7 @@
       }
     },
     "To import configurations from your iPhone or iPad, make sure sing-box is the **same version** on both devices and **VPN is disabled**." : {
+      "extractionState" : "stale",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -2116,9 +2116,6 @@
           }
         }
       }
-    },
-    "Ошибка" : {
-
     }
   },
   "version" : "1.0"
