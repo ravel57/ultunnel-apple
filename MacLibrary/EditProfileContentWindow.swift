@@ -122,7 +122,6 @@ struct EditProfileContentWindow: View {
         }
     }
 
-    @ViewBuilder
     private var defaultEditorView: some View {
         Group {
             if readOnly {
@@ -155,20 +154,6 @@ private class WindowState {
         delegate?.allowClose = true
         window?.close()
     }
-}
-
-private struct WindowAccessor: NSViewRepresentable {
-    let callback: (NSWindow?) -> Void
-
-    func makeNSView(context _: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async {
-            callback(view.window)
-        }
-        return view
-    }
-
-    func updateNSView(_: NSView, context _: Context) {}
 }
 
 private class WindowCloseDelegate: NSObject, NSWindowDelegate {

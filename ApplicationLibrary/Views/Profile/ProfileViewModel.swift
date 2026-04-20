@@ -34,7 +34,7 @@ public class ProfileViewModel: BaseViewModel {
                     do {
                         try await profile.importProfile()
                     } catch {
-                        self.alert = AlertState(error: error)
+//                        self.alert = AlertState(error: error)
                         return
                     }
                     await self.doReload()
@@ -70,7 +70,7 @@ public class ProfileViewModel: BaseViewModel {
             do {
                 profileList = try await ProfileManager.list().map { ProfilePreview($0) }
             } catch {
-                alert = AlertState(error: error)
+//                alert = AlertState(error: error)
                 return
             }
         }
@@ -87,7 +87,7 @@ public class ProfileViewModel: BaseViewModel {
             _ = try await profile.updateRemoteProfile()
         } catch {
             await MainActor.run {
-                alert = AlertState(error: error)
+//                alert = AlertState(error: error)
             }
         }
     }
@@ -98,7 +98,7 @@ public class ProfileViewModel: BaseViewModel {
             environments?.profileUpdate.send()
             environments?.emptyProfiles = profileList.isEmpty
         } catch {
-            alert = AlertState(error: error)
+//            alert = AlertState(error: error)
         }
     }
 
@@ -113,7 +113,7 @@ public class ProfileViewModel: BaseViewModel {
                 try await ProfileManager.update(profileList.map(\.origin))
                 environments?.profileUpdate.send()
             } catch {
-                alert = AlertState(error: error)
+//                alert = AlertState(error: error)
             }
         }
     }
@@ -129,7 +129,7 @@ public class ProfileViewModel: BaseViewModel {
                 environments?.emptyProfiles = profileList.isEmpty
                 environments?.profileUpdate.send()
             } catch {
-                alert = AlertState(error: error)
+//                alert = AlertState(error: error)
             }
         }
     }

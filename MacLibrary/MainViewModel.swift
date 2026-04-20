@@ -6,9 +6,14 @@ import SwiftUI
 
 @MainActor
 public class MainViewModel: BaseViewModel {
-    @Published public var selection = NavigationPage.dashboard
+    @Published public var selection: NavigationPage
     @Published public var importProfile: LibboxProfileContent?
     @Published public var importRemoteProfile: LibboxImportRemoteProfile?
+
+    public init(selection: NavigationPage = .dashboard) {
+        self.selection = selection
+        super.init()
+    }
 
     public func onAppear(environments: ExtensionEnvironments) {
         environments.postReload()
@@ -39,11 +44,8 @@ public class MainViewModel: BaseViewModel {
         if url.host == "import-remote-profile" {
             var error: NSError?
             importRemoteProfile = LibboxParseRemoteProfileImportLink(url.absoluteString, &error)
-            if error != nil {
-                return
-            }
-            if selection != .dashboard {
-                selection = .dashboard
+            if let error {
+                alert = AlertState(action: "parse remote profile import link", error: error)
             }
         } else if url.pathExtension == "bpf" {
             Task {
@@ -56,15 +58,11 @@ public class MainViewModel: BaseViewModel {
 
     private func importURLProfile(_ url: URL) async {
         do {
-            _ = url.startAccessingSecurityScopedResource()
-            importProfile = try await .from(readURL(url))
-            url.stopAccessingSecurityScopedResource()
+            importProfile = try await url.withSecurityScopedAccess {
+                try await .from(readURL(url))
+            }
         } catch {
-            alert = AlertState(error: error)
-            return
-        }
-        if selection != .dashboard {
-            selection = .dashboard
+            alert = AlertState(action: "import profile from URL", error: error)
         }
     }
 
@@ -78,11 +76,38 @@ public class MainViewModel: BaseViewModel {
             alert = AlertState(
                 title: String(localized: "Wrong application location"),
                 message: String(localized: "This app needs to be placed under the Applications folder to work."),
-                dismissButton: .default(String(localized: "Ok")) {
+                primaryButton: .default(String(localized: "Move to Applications")) { [self] in
+                    moveToApplications()
+                },
+                secondaryButton: .cancel(String(localized: "Quit")) {
                     NSWorkspace.shared.selectFile(Bundle.main.bundlePath, inFileViewerRootedAtPath: "")
                     NSApp.terminate(nil)
                 }
             )
         }
+    }
+
+    private func moveToApplications() {
+        let source = Bundle.main.bundlePath
+        let appName = URL(filePath: source).lastPathComponent
+        let dest = "/Applications/\(appName)"
+
+        let script = """
+        do shell script "rm -rf '\(dest)'; mv '\(source)' '\(dest)'" with administrator privileges
+        """
+
+        var error: NSDictionary?
+        guard let appleScript = NSAppleScript(source: script) else { return }
+        appleScript.executeAndReturnError(&error)
+
+        if let error {
+            let msg = error[NSAppleScript.errorMessage] as? String ?? "Unknown error"
+            alert = AlertState(errorMessage: msg)
+            return
+        }
+
+        let url = URL(filePath: dest)
+        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        NSApp.terminate(nil)
     }
 }

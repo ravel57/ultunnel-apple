@@ -28,7 +28,7 @@ public struct ExtensionStatusView: View {
         Group {
             VStack {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: columnCount), alignment: .leading) {
-                    if ApplicationLibrary.inPreview {
+                    if Variant.screenshotMode {
                         StatusItem(String(localized: "Status")) {
                             StatusLine(String(localized: "Memory"), "6.4 MB")
                             StatusLine(String(localized: "Goroutines"), "89")
@@ -103,7 +103,7 @@ public struct ExtensionStatusView: View {
         }
     }
 
-    private struct StatusItem<T>: View where T: View {
+    private struct StatusItem<T: View>: View {
         @Environment(\.colorScheme) private var colorScheme
 
         private let title: String

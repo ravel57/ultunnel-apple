@@ -16,6 +16,15 @@ public class ConnectionListViewModel: BaseViewModel {
         }
     }
 
+    @Published public var isSearching = false
+
+    public func toggleSearch() {
+        isSearching.toggle()
+        if !isSearching {
+            searchText = ""
+        }
+    }
+
     @Published public var filteredConnections: [Connection] = []
     @Published public var connectionStateFilter: ConnectionStateFilter {
         didSet {
@@ -47,7 +56,7 @@ public class ConnectionListViewModel: BaseViewModel {
     }
 
     public func connect() {
-        if ApplicationLibrary.inPreview {
+        if Variant.screenshotMode {
             isLoading = false
             return
         }
@@ -81,7 +90,7 @@ public class ConnectionListViewModel: BaseViewModel {
         do {
             try LibboxNewStandaloneCommandClient()!.closeConnections()
         } catch {
-            alert = AlertState(error: error)
+            alert = AlertState(action: "close all connections", error: error)
         }
     }
 

@@ -78,7 +78,7 @@ struct ProfileSelectorButton: View {
 
 // MARK: - View Extension
 
-private extension View {
+extension View {
     @ViewBuilder
     func selectorBackground() -> some View {
         background(

@@ -13,16 +13,12 @@ public final class OverviewViewModel: BaseViewModel {
 
         if profile.status.isConnected {
             do {
-                try await serviceReload()
+                try await profile.reloadService()
             } catch {
-                alert = AlertState(error: error)
+                alert = AlertState(action: "reload service", error: error)
             }
         }
         reasserting = false
-    }
-
-    public nonisolated func serviceReload() async throws {
-        try LibboxNewStandaloneCommandClient()!.serviceReload()
     }
 
     public nonisolated func setSystemProxyEnabled(_ enabled: Bool, profile: ExtensionProfile) async {
@@ -36,7 +32,7 @@ public final class OverviewViewModel: BaseViewModel {
                 await MainActor.run { reasserting = false }
             }
         } catch {
-            await MainActor.run { alert = AlertState(error: error) }
+            await MainActor.run { alert = AlertState(action: "update system proxy settings", error: error) }
         }
     }
 }

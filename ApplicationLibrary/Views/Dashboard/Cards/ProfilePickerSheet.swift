@@ -402,10 +402,7 @@ struct ProfilePickerSheet: View {
             try await profile.origin.updateRemoteProfile()
             environments.profileUpdate.send()
         } catch {
-            alert = AlertState(
-                title: String(localized: "Update Failed"),
-                message: error.localizedDescription
-            )
+            alert = AlertState(action: "update remote profile", error: error)
         }
     }
 
@@ -440,7 +437,6 @@ struct ProfilePickerSheet: View {
     }
 
     #if os(macOS)
-        @ViewBuilder
         private func macOSProfileRow(_ profile: ProfilePreview) -> some View {
             ProfilePickerRow(
                 profile: profile,
@@ -531,9 +527,16 @@ private struct ProfilePickerRow: View {
 
     @State private var isUpdating = false
     @State private var showQRCode = false
+    @State private var showQRSShare = false
+    @State private var qrsShareData: Data?
     #if os(macOS)
         @State private var shareItemType: ShareItemType?
+        @State private var exportItemType: ExportItemType?
         @State private var menuAnchorView: NSView?
+    #endif
+    #if !os(tvOS)
+        @State private var exportDocument: ProfileAnyExportDocument?
+        @State private var showExporter = false
     #endif
 
     var body: some View {
@@ -558,6 +561,19 @@ private struct ProfilePickerRow: View {
                     QRCodeSheet(profileName: profile.name, remoteURL: remoteURL)
                 }
             }
+            .sheet(
+                isPresented: $showQRSShare,
+                onDismiss: {
+                    qrsShareData = nil
+                },
+                content: {
+                    if let data = qrsShareData {
+                        QRSSheet(profileName: profile.name, profileData: data)
+                    } else {
+                        ProgressView()
+                    }
+                }
+            )
         }
 
         private var tvOSNormalBody: some View {
@@ -604,7 +620,7 @@ private struct ProfilePickerRow: View {
                         } label: {
                             Label("Update", systemImage: "arrow.clockwise")
                         }
-
+                    }
 //                        Menu {
 //                            Button {
 //                                showQRCode = true
@@ -614,7 +630,7 @@ private struct ProfilePickerRow: View {
 //                        } label: {
 //                            Label("Share", systemImage: "square.and.arrow.up")
 //                        }
-                    }
+//                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 16))
@@ -697,6 +713,30 @@ private struct ProfilePickerRow: View {
                         QRCodeSheet(profileName: profile.name, remoteURL: remoteURL)
                     }
                 }
+                .sheet(
+                    isPresented: $showQRSShare,
+                    onDismiss: {
+                        qrsShareData = nil
+                    },
+                    content: {
+                        if let data = qrsShareData {
+                            QRSSheet(profileName: profile.name, profileData: data)
+                        } else {
+                            ProgressView()
+                        }
+                    }
+                )
+                .fileExporter(
+                    isPresented: $showExporter,
+                    document: exportDocument,
+                    contentType: exportDocument?.contentType ?? .data,
+                    defaultFilename: exportDocument?.filename
+                ) { result in
+                    exportDocument = nil
+                    if case let .failure(error) = result {
+                        alert = AlertState(action: "export profile", error: error)
+                    }
+                }
             }
 
             private var macOSEditingBody: some View {
@@ -718,6 +758,30 @@ private struct ProfilePickerRow: View {
                 .sheet(isPresented: $showQRCode) {
                     if let remoteURL = profile.remoteURL {
                         QRCodeSheet(profileName: profile.name, remoteURL: remoteURL)
+                    }
+                }
+                .sheet(
+                    isPresented: $showQRSShare,
+                    onDismiss: {
+                        qrsShareData = nil
+                    },
+                    content: {
+                        if let data = qrsShareData {
+                            QRSSheet(profileName: profile.name, profileData: data)
+                        } else {
+                            ProgressView()
+                        }
+                    }
+                )
+                .fileExporter(
+                    isPresented: $showExporter,
+                    document: exportDocument,
+                    contentType: exportDocument?.contentType ?? .data,
+                    defaultFilename: exportDocument?.filename
+                ) { result in
+                    exportDocument = nil
+                    if case let .failure(error) = result {
+                        alert = AlertState(action: "export profile", error: error)
                     }
                 }
             }
@@ -828,6 +892,11 @@ private struct ProfilePickerRow: View {
                 self.shareItemType = nil
                 shareProfile(type: shareItemType)
             }
+            .onChange(of: exportItemType) { exportItemType in
+                guard let exportItemType else { return }
+                self.exportItemType = nil
+                exportProfileMacOS(type: exportItemType)
+            }
         #endif
     }
 
@@ -879,10 +948,10 @@ private struct ProfilePickerRow: View {
     private var profileInfo: some View {
         HStack(spacing: 8) {
             HStack(spacing: 4) {
-                Image(systemName: profile.type == .remote ? "cloud.fill" : "doc.fill")
+                Image(systemName: profile.type.presentationSymbol)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                Text(profile.type == .remote ? "Remote" : "Local")
+                Text(profile.type.presentationLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -902,22 +971,52 @@ private struct ProfilePickerRow: View {
 
     #if os(macOS)
         private func shareProfile(type: ShareItemType) {
-            do {
-                let url: URL
-                switch type {
-                case .file:
-                    url = try profile.origin.toContent().generateShareFile()
-                case .json:
-                    url = try profile.origin.read().generateShareFile(name: "\(profile.name).json")
+            Task {
+                do {
+                    let url: URL
+                    switch type {
+                    case .file:
+                        url = try await profile.origin.generateShareFileAsync()
+                    case .json:
+                        url = try await profile.origin.generateJSONShareFileAsync(name: "\(profile.name).json")
+                    }
+                    await MainActor.run {
+                        let anchorView = menuAnchorView ?? NSApp.keyWindow?.contentView ?? NSView()
+                        NSSharingServicePicker(items: [url]).show(
+                            relativeTo: .zero,
+                            of: anchorView,
+                            preferredEdge: .minY
+                        )
+                    }
+                } catch {
+                    await MainActor.run {
+                        alert = AlertState(action: "share profile", error: error)
+                    }
                 }
-                let anchorView = menuAnchorView ?? NSApp.keyWindow?.contentView ?? NSView()
-                NSSharingServicePicker(items: [url]).show(
-                    relativeTo: .zero,
-                    of: anchorView,
-                    preferredEdge: .minY
-                )
-            } catch {
-                alert = AlertState(error: error)
+            }
+        }
+
+        private func exportProfileMacOS(type: ExportItemType) {
+            Task {
+                do {
+                    let document: ProfileAnyExportDocument
+                    switch type {
+                    case .file:
+                        let data = try await profile.origin.encodedContentDataAsync()
+                        document = ProfileAnyExportDocument(data: data, filename: "\(profile.name).bpf", contentType: .data)
+                    case .json:
+                        let content = try await profile.origin.readAsync()
+                        document = ProfileAnyExportDocument(data: Data(content.utf8), filename: "\(profile.name).json", contentType: .json)
+                    }
+                    await MainActor.run {
+                        exportDocument = document
+                        showExporter = true
+                    }
+                } catch {
+                    await MainActor.run {
+                        alert = AlertState(action: "export profile", error: error)
+                    }
+                }
             }
         }
 
@@ -934,10 +1033,10 @@ private struct ProfilePickerRow: View {
 
                     HStack(spacing: 8) {
                         HStack(spacing: 4) {
-                            Image(systemName: profile.type == .remote ? "cloud.fill" : "doc.fill")
+                            Image(systemName: profile.type.presentationSymbol)
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
-                            Text(profile.type == .remote ? "Remote" : "Local")
+                            Text(profile.type.presentationLabel)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -964,6 +1063,15 @@ private struct ProfilePickerRow: View {
         }
     #endif
 }
+
+// MARK: - Export Helpers
+
+#if !os(tvOS)
+    private enum ExportItemType {
+        case file
+        case json
+    }
+#endif
 
 // MARK: - macOS Helpers
 
@@ -1015,6 +1123,10 @@ private struct ProfilePickerRow: View {
 
         @State private var isUpdating = false
         @State private var showQRCode = false
+        @State private var showQRSShare = false
+        @State private var qrsShareData: Data?
+        @State private var exportDocument: ProfileAnyExportDocument?
+        @State private var showExporter = false
 
         var body: some View {
             Group {
@@ -1070,6 +1182,30 @@ private struct ProfilePickerRow: View {
             .sheet(isPresented: $showQRCode) {
                 if let remoteURL = profile.remoteURL {
                     QRCodeSheet(profileName: profile.name, remoteURL: remoteURL)
+                }
+            }
+            .sheet(
+                isPresented: $showQRSShare,
+                onDismiss: {
+                    qrsShareData = nil
+                },
+                content: {
+                    if let data = qrsShareData {
+                        QRSSheet(profileName: profile.name, profileData: data)
+                    } else {
+                        ProgressView()
+                    }
+                }
+            )
+            .fileExporter(
+                isPresented: $showExporter,
+                document: exportDocument,
+                contentType: exportDocument?.contentType ?? .data,
+                defaultFilename: exportDocument?.filename
+            ) { result in
+                exportDocument = nil
+                if case let .failure(error) = result {
+                    alert = AlertState(action: "export profile", error: error)
                 }
             }
         }
@@ -1139,13 +1275,37 @@ private struct ProfilePickerRow: View {
 //            }
 //        }
 
+        private func exportProfile(type: ExportItemType) {
+            Task {
+                do {
+                    let document: ProfileAnyExportDocument
+                    switch type {
+                    case .file:
+                        let data = try await profile.origin.encodedContentDataAsync()
+                        document = ProfileAnyExportDocument(data: data, filename: "\(profile.name).bpf", contentType: .data)
+                    case .json:
+                        let content = try await profile.origin.readAsync()
+                        document = ProfileAnyExportDocument(data: Data(content.utf8), filename: "\(profile.name).json", contentType: .json)
+                    }
+                    await MainActor.run {
+                        exportDocument = document
+                        showExporter = true
+                    }
+                } catch {
+                    await MainActor.run {
+                        alert = AlertState(action: "export profile", error: error)
+                    }
+                }
+            }
+        }
+
         private var profileInfo: some View {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
-                    Image(systemName: profile.type == .remote ? "cloud.fill" : "doc.fill")
+                    Image(systemName: profile.type.presentationSymbol)
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
-                    Text(profile.type == .remote ? "Remote" : "Local")
+                    Text(profile.type.presentationLabel)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

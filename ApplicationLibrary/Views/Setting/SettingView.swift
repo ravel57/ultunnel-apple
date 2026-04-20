@@ -1,19 +1,57 @@
 import Library
 import SwiftUI
 
+#if os(macOS)
+private struct SettingsNavigationPathKey: EnvironmentKey {
+    static let defaultValue: Binding<NavigationPath>? = nil
+}
+
+public extension EnvironmentValues {
+    var settingsNavigationPath: Binding<NavigationPath>? {
+        get { self[SettingsNavigationPathKey.self] }
+        set { self[SettingsNavigationPathKey.self] = newValue }
+    }
+}
+#endif
+
+#if os(macOS)
+public enum SettingsPage: Hashable {
+    case app
+    case core, packetTunnel, onDemandRules, profileOverride, sponsors
+}
+#endif
+
 public struct SettingView: View {
     @AppStorage("accessKey") private var accessKey: String = ""
-    
-    private enum Tabs: Int, CaseIterable, Identifiable {
-        var id: Self {
-            self
-        }
 
+    @EnvironmentObject private var environments: ExtensionEnvironments
+    @Environment(\.selection) private var selection
+    @State private var isReloadingConfigs = false
+
+    private enum Tabs: CaseIterable, Identifiable {
+        var id: Self { self }
+
+        case app
+        case core
+        case packetTunnel
+        case onDemandRules
+        case profileOverride
         #if os(macOS)
-            case app
+        case sponsors
         #endif
 
-        case core, packetTunnel, onDemandRules, profileOverride
+        #if os(macOS)
+        var page: SettingsPage {
+            switch self {
+            case .app: return .app
+            case .core: return .core
+            case .packetTunnel: return .packetTunnel
+            case .onDemandRules: return .onDemandRules
+            case .profileOverride: return .profileOverride
+            case .sponsors: return .sponsors
+            }
+        }
+        #endif
 
         var label: some View {
             Label(title, systemImage: iconImage)
@@ -21,35 +59,27 @@ public struct SettingView: View {
 
         var title: String {
             switch self {
+            case .app: return String(localized: "App")
+            case .core: return String(localized: "Core")
+            case .packetTunnel: return String(localized: "Packet Tunnel")
+            case .onDemandRules: return String(localized: "On Demand Rules")
+            case .profileOverride: return String(localized: "Profile Override")
             #if os(macOS)
-                case .app:
-                    return String(localized: "App")
+            case .sponsors: return String(localized: "Sponsors")
             #endif
-            case .core:
-                return String(localized: "Core")
-            case .packetTunnel:
-                return String(localized: "Packet Tunnel")
-            case .onDemandRules:
-                return String(localized: "On Demand Rules")
-            case .profileOverride:
-                return String(localized: "Profile Override")
             }
         }
 
         private var iconImage: String {
             switch self {
+            case .app: return "app.badge.fill"
+            case .core: return "shippingbox.fill"
+            case .packetTunnel: return "aspectratio.fill"
+            case .onDemandRules: return "filemenu.and.selection"
+            case .profileOverride: return "square.dashed.inset.filled"
             #if os(macOS)
-                case .app:
-                    return "app.badge.fill"
+            case .sponsors: return "heart.fill"
             #endif
-            case .core:
-                return "shippingbox.fill"
-            case .packetTunnel:
-                return "aspectratio.fill"
-            case .onDemandRules:
-                return "filemenu.and.selection"
-            case .profileOverride:
-                return "square.dashed.inset.filled"
             }
         }
 
@@ -57,39 +87,53 @@ public struct SettingView: View {
         var contentView: some View {
             Group {
                 switch self {
+                case .app: AppView()
+                case .core: CoreView()
+                case .packetTunnel: PacketTunnelView()
+                case .onDemandRules: OnDemandRulesView()
+                case .profileOverride: ProfileOverrideView()
                 #if os(macOS)
-                    case .app:
-                        AppView()
+                case .sponsors: SponsorsView()
                 #endif
-                case .core:
-                    CoreView()
-                case .packetTunnel:
-                    PacketTunnelView()
-                case .onDemandRules:
-                    OnDemandRulesView()
-                case .profileOverride:
-                    ProfileOverrideView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             #if os(iOS)
-                .background(Color(uiColor: .systemGroupedBackground))
+            .background(Color(uiColor: .systemGroupedBackground))
             #endif
         }
 
         @MainActor
         var navigationLink: some View {
-            FormNavigationLink {
-                contentView
-            } label: {
-                label
-            }
+            #if os(macOS)
+            FormNavigationLink(value: page) { label }
+            #else
+            FormNavigationLink { contentView } label: { label }
+            #endif
         }
     }
+
+    #if os(macOS)
+    @MainActor
+    private static func destinationView(for page: SettingsPage) -> some View {
+        Group {
+            switch page {
+            case .app: AppView()
+            case .core: CoreView()
+            case .packetTunnel: PacketTunnelView()
+            case .onDemandRules: OnDemandRulesView()
+            case .profileOverride: ProfileOverrideView()
+            case .sponsors: SponsorsView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+    #endif
 
     @StateObject private var viewModel = SettingViewModel()
 
     public init() {}
+
     public var body: some View {
         FormView {
             #if !os(tvOS)
@@ -98,12 +142,62 @@ public struct SettingView: View {
                     .textFieldStyle(RoundedBorderTextFieldStyle())
             }
             #endif
-            #if os(macOS)
-                Tabs.app.navigationLink
+
+            
+            #if os(iOS)
+                Section {
+                    Button {
+                        Task {
+                            await reloadConfigsAndOpenDashboard()
+                        }
+                    } label: {
+                        HStack {
+                            Label("Обновить конфиги", systemImage: "arrow.clockwise")
+                            Spacer()
+                            if isReloadingConfigs {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(isReloadingConfigs || accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
             #endif
-            ForEach([Tabs.core, Tabs.packetTunnel, Tabs.onDemandRules, Tabs.profileOverride]) { it in
+            
+            #if os(macOS)
+            Tabs.app.navigationLink
+            #endif
+
+            #if os(macOS)
+            let tabs: [Tabs] = [.core, .packetTunnel, .onDemandRules, .profileOverride, .sponsors]
+            #else
+            let tabs: [Tabs] = [.core, .packetTunnel, .onDemandRules, .profileOverride]
+            #endif
+
+            ForEach(tabs) { it in
                 it.navigationLink
             }
         }
+        #if os(macOS)
+        .formNavigationDestination(for: SettingsPage.self) { page in
+            Self.destinationView(for: page)
+        }
+        #endif
     }
+    
+    #if !os(macOS)
+        private func reloadConfigsAndOpenDashboard() async {
+            guard !isReloadingConfigs else { return }
+
+            isReloadingConfigs = true
+            defer { isReloadingConfigs = false }
+
+            await ProfileManager.reload(accessKey: accessKey)
+            await environments.reload()
+
+            await MainActor.run {
+                environments.profileUpdate.send()
+                selection.wrappedValue = .dashboard
+            }
+        }
+    #endif
 }

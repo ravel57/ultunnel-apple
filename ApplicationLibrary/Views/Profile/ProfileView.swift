@@ -35,7 +35,7 @@ public struct ProfileView: View {
                     FormView {
                         #if os(iOS)
                             FormNavigationLink {
-//                                NewProfileView()
+                                NewProfileView()
                             } label: {
                                 Text("New Profile").foregroundColor(.accentColor)
                             }
@@ -53,7 +53,7 @@ public struct ProfileView: View {
                                 } label: {
                                     Text("New Profile").foregroundColor(.accentColor)
                                 }
-                                if ApplicationLibrary.inPreview || devicePickerSupports(.applicationService(name: "ultunnel"), parameters: { .applicationService }) {
+                                if ApplicationLibrary.inPreview || devicePickerSupports(.applicationService(name: "sing-box"), parameters: { .applicationService }) {
                                     FormNavigationLink {
                                         ImportProfileView()
                                     } label: {
@@ -192,35 +192,35 @@ public struct ProfileView: View {
                     .sheet(isPresented: $shareLinkPresented) {
                         QRCodeSheet(profileName: profile.name, remoteURL: profile.remoteURL!)
                     }
-//                    .contextMenu {
-//                        ProfileShareButton($viewModel.alert, profile.origin) {
-//                            Label("Share", systemImage: "square.and.arrow.up.fill")
-//                        }
-//
-//                        if profile.type == .remote {
-//                            Button {
-//                                shareLinkPresented = true
-//                            } label: {
-//                                Label("Share URL as QR Code", systemImage: "qrcode")
-//                            }
-//                            Button {
-//                                viewModel.isUpdating = true
-//                                Task {
-//                                    await viewModel.updateProfile(profile.origin)
-//                                    profile = ProfilePreview(profile.origin)
-//                                }
-//                            } label: {
-//                                Label("Update", systemImage: "arrow.clockwise")
-//                            }
-//                        }
-//                        Button(role: .destructive) {
-//                            Task {
-//                                await viewModel.deleteProfile(profile.origin)
-//                            }
-//                        } label: {
-//                            Label("Delete", systemImage: "trash.fill")
-//                        }
-//                    }
+                    .contextMenu {
+                        ProfileShareButton($viewModel.alert, profile.origin) {
+                            Label("Share", systemImage: "square.and.arrow.up.fill")
+                        }
+
+                        if profile.type == .remote {
+                            Button {
+                                shareLinkPresented = true
+                            } label: {
+                                Label("Share URL as QR Code", systemImage: "qrcode")
+                            }
+                            Button {
+                                viewModel.isUpdating = true
+                                Task {
+                                    await viewModel.updateProfile(profile.origin)
+                                    profile = ProfilePreview(profile.origin)
+                                }
+                            } label: {
+                                Label("Update", systemImage: "arrow.clockwise")
+                            }
+                        }
+                        Button(role: .destructive) {
+                            Task {
+                                await viewModel.deleteProfile(profile.origin)
+                            }
+                        } label: {
+                            Label("Delete", systemImage: "trash.fill")
+                        }
+                    }
                 #else
                     FormNavigationLink {
                         EditProfileView().environmentObject(profile.origin)

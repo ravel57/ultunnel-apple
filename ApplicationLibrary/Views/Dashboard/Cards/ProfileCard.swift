@@ -78,6 +78,20 @@ public struct ProfileCard: View {
                     QRCodeSheet(profileName: profile.name, remoteURL: remoteURL)
                 }
             }
+            .sheet(
+                isPresented: $viewModel.showQRSShare,
+                onDismiss: {
+                    viewModel.qrsShareData = nil
+                    viewModel.qrsShareProfileName = nil
+                },
+                content: {
+                    if let data = viewModel.qrsShareData, let name = viewModel.qrsShareProfileName {
+                        QRSSheet(profileName: name, profileData: data)
+                    } else {
+                        ProgressView()
+                    }
+                }
+            )
         #else
             .sheet(isPresented: $viewModel.showNewProfile, onDismiss: {
                     environments.profileUpdate.send()
@@ -98,6 +112,31 @@ public struct ProfileCard: View {
                     }
                 }
             #endif
+                .sheet(
+                    isPresented: $viewModel.showQRSShare,
+                    onDismiss: {
+                        viewModel.qrsShareData = nil
+                        viewModel.qrsShareProfileName = nil
+                    },
+                    content: {
+                        if let data = viewModel.qrsShareData, let name = viewModel.qrsShareProfileName {
+                            QRSSheet(profileName: name, profileData: data)
+                        } else {
+                            ProgressView()
+                        }
+                    }
+                )
+                .fileExporter(
+                    isPresented: $viewModel.showExporter,
+                    document: viewModel.exportDocument,
+                    contentType: viewModel.exportDocument?.contentType ?? .data,
+                    defaultFilename: viewModel.exportDocument?.filename
+                ) { result in
+                    viewModel.exportDocument = nil
+                    if case let .failure(error) = result {
+                        viewModel.alert = AlertState(action: "export profile", error: error)
+                    }
+                }
         #endif
                 .alert($viewModel.alert)
     }
@@ -149,7 +188,6 @@ public struct ProfileCard: View {
         #endif
     }
 
-    @ViewBuilder
     private func actionButtonsRow(for profile: ProfilePreview) -> some View {
         HStack(spacing: actionButtonSpacing) {
 //            editButton(for: profile)
@@ -162,19 +200,17 @@ public struct ProfileCard: View {
         }
     }
 
-//    @ViewBuilder
-//    private func editButton(for profile: ProfilePreview) -> some View {
-//        Button {
-//            viewModel.profileToEdit = profile.origin
-//        } label: {
-//            Image(systemName: "pencil")
-//                .font(.system(size: 16))
-//        }
-//        .buttonStyle(.plain)
-//        .actionButtonStyle()
-//    }
+    private func editButton(for profile: ProfilePreview) -> some View {
+        Button {
+            viewModel.profileToEdit = profile.origin
+        } label: {
+            Image(systemName: "pencil")
+                .font(.system(size: 16))
+        }
+        .buttonStyle(.plain)
+        .actionButtonStyle()
+    }
 
-    @ViewBuilder
     private func updateButton(for profile: ProfilePreview) -> some View {
         Button {
             viewModel.isUpdating = true
@@ -228,20 +264,26 @@ public struct ProfileCard: View {
     @ViewBuilder
     private func shareMenu(for profile: ProfilePreview) -> some View {
         #if os(tvOS)
-            if profile.type == .remote {
-                Menu {
+            Menu {
+                if profile.type == .remote {
                     Button {
                         viewModel.showQRCode = true
                     } label: {
                         Label("Share URL as QR Code", systemImage: "qrcode")
                     }
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 16))
                 }
-                .buttonStyle(.plain)
-                .actionButtonStyle()
+
+                Button {
+                    prepareQRSShare(profile)
+                } label: {
+                    Label("Share as QRS Code", systemImage: "qrcode")
+                }
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 16))
             }
+            .buttonStyle(.plain)
+            .actionButtonStyle()
         #else
 //            Menu {
 //                Button {
@@ -289,26 +331,52 @@ public struct ProfileCard: View {
 
     #if !os(tvOS)
         private func shareProfile(_ profile: ProfilePreview, type: ShareItemType) {
-            do {
-                let url: URL
-                switch type {
-                case .file:
-                    url = try profile.origin.toContent().generateShareFile()
-                case .json:
-                    url = try profile.origin.read().generateShareFile(name: "\(profile.name).json")
+            Task {
+                do {
+                    let url: URL
+                    switch type {
+                    case .file:
+                        url = try await profile.origin.generateShareFileAsync()
+                    case .json:
+                        url = try await profile.origin.generateJSONShareFileAsync(name: "\(profile.name).json")
+                    }
+                    #if os(iOS)
+                        presentShareController(url)
+                    #elseif os(macOS)
+                        let anchorView = viewModel.shareButtonView ?? NSApp.keyWindow?.contentView ?? NSView()
+                        NSSharingServicePicker(items: [url]).show(
+                            relativeTo: .zero,
+                            of: anchorView,
+                            preferredEdge: .minY
+                        )
+                    #endif
+                } catch {
+                    viewModel.alert = AlertState(action: "share profile", error: error)
                 }
-                #if os(iOS)
-                    presentShareController(url)
-                #elseif os(macOS)
-                    let anchorView = viewModel.shareButtonView ?? NSApp.keyWindow?.contentView ?? NSView()
-                    NSSharingServicePicker(items: [url]).show(
-                        relativeTo: .zero,
-                        of: anchorView,
-                        preferredEdge: .minY
-                    )
-                #endif
-            } catch {
-                viewModel.alert = AlertState(error: error)
+            }
+        }
+
+        private func exportProfile(_ profile: ProfilePreview, type: ExportItemType) {
+            Task {
+                do {
+                    let document: ProfileAnyExportDocument
+                    switch type {
+                    case .file:
+                        let data = try await profile.origin.encodedContentDataAsync()
+                        document = ProfileAnyExportDocument(data: data, filename: "\(profile.name).bpf", contentType: .data)
+                    case .json:
+                        let content = try await profile.origin.readAsync()
+                        document = ProfileAnyExportDocument(data: Data(content.utf8), filename: "\(profile.name).json", contentType: .json)
+                    }
+                    await MainActor.run {
+                        viewModel.exportDocument = document
+                        viewModel.showExporter = true
+                    }
+                } catch {
+                    await MainActor.run {
+                        viewModel.alert = AlertState(action: "export profile", error: error)
+                    }
+                }
             }
         }
 
@@ -331,7 +399,20 @@ public struct ProfileCard: View {
         #endif
     #endif
 
-    @ViewBuilder
+    private func prepareQRSShare(_ profile: ProfilePreview) {
+        viewModel.qrsShareProfileName = profile.name
+        viewModel.qrsShareData = nil
+        viewModel.showQRSShare = true
+        Task {
+            do {
+                viewModel.qrsShareData = try await profile.origin.encodedContentDataAsync()
+            } catch {
+                viewModel.alert = AlertState(action: "prepare QRS share", error: error)
+                viewModel.showQRSShare = false
+            }
+        }
+    }
+
     private func profileInfo(for profile: ProfilePreview) -> some View {
         HStack(spacing: 8) {
 //            HStack(spacing: 4) {
@@ -403,15 +484,27 @@ extension ProfileCard {
         case json
     }
 
+    enum ExportItemType {
+        case file
+        case json
+    }
+
     @MainActor
     class ViewModel: ObservableObject {
         @Published var showNewProfile = false
         @Published var showProfilePicker = false
         @Published var showQRCode = false
+        @Published var showQRSShare = false
+        @Published var qrsShareData: Data?
+        @Published var qrsShareProfileName: String?
         @Published var isUpdating = false
         @Published var alert: AlertState?
         @Published var profileToEdit: Profile?
         @Published var shareItemType: ShareItemType?
+        #if !os(tvOS)
+            @Published var exportDocument: ProfileAnyExportDocument?
+            @Published var showExporter = false
+        #endif
         #if os(macOS)
             var shareButtonView: NSView?
         #endif
@@ -423,10 +516,7 @@ extension ProfileCard {
                 try await profile.updateRemoteProfile()
                 environments.profileUpdate.send()
             } catch {
-                alert = AlertState(
-                    title: String(localized: "Update Failed"),
-                    message: error.localizedDescription
-                )
+                alert = AlertState(action: "update remote profile", error: error)
             }
         }
     }

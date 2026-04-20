@@ -1,6 +1,7 @@
 import Foundation
 import Libbox
 import NetworkExtension
+import os.log
 #if os(iOS)
     import WidgetKit
 #endif
@@ -9,117 +10,171 @@ import NetworkExtension
 #endif
 
 open class ExtensionProvider: NEPacketTunnelProvider {
-    public var username: String?
-    private var commandServer: LibboxCommandServer?
-    private var platformInterface: ExtensionPlatformInterface?
+    private static let logger = Logger(category: "ExtensionProvider")
+
+    public private(set) var commandServer: LibboxCommandServer?
+    private lazy var platformInterface = ExtensionPlatformInterface(self)
+    public var tunnelOptions: [String: NSObject]?
+    private var startOptionsURL: URL?
+
+    public struct OverridePreferences {
+        public var includeAllNetworks: Bool = false
+        public var systemProxyEnabled: Bool = true
+        public var excludeDefaultRoute: Bool = false
+        public var autoRouteUseSubRangesByDefault: Bool = false
+        public var excludeAPNsRoute: Bool = false
+    }
+
+    public var overridePreferences: OverridePreferences?
+
+    private func applyStartOptions(_ options: [String: NSObject]) {
+        tunnelOptions = options
+        overridePreferences = OverridePreferences(
+            includeAllNetworks: (options["includeAllNetworks"] as? NSNumber)?.boolValue ?? false,
+            systemProxyEnabled: (options["systemProxyEnabled"] as? NSNumber)?.boolValue ?? true,
+            excludeDefaultRoute: (options["excludeDefaultRoute"] as? NSNumber)?.boolValue ?? false,
+            autoRouteUseSubRangesByDefault: (options["autoRouteUseSubRangesByDefault"] as? NSNumber)?.boolValue ?? false,
+            excludeAPNsRoute: (options["excludeAPNsRoute"] as? NSNumber)?.boolValue ?? false
+        )
+    }
+
+    private func persistStartOptions(_ options: [String: NSObject]) throws {
+        guard let startOptionsURL else {
+            return
+        }
+        let data = try ExtensionStartOptions.encode(options)
+        try data.write(to: startOptionsURL, options: .atomic)
+    }
+
+    private func loadPersistedStartOptions() throws -> [String: NSObject]? {
+        guard let startOptionsURL, FileManager.default.fileExists(atPath: startOptionsURL.path) else {
+            return nil
+        }
+        let data = try Data(contentsOf: startOptionsURL)
+        return try ExtensionStartOptions.decode(data)
+    }
+
+    private func resolveStartOptions(_ startOptions: [String: NSObject]?) throws -> [String: NSObject] {
+        if let startOptions, startOptions["configContent"] as? String != nil {
+            return startOptions
+        }
+        let persistedOptions: [String: NSObject]?
+        do {
+            persistedOptions = try loadPersistedStartOptions()
+        } catch {
+            throw ExtensionStartupError("(packet-tunnel) error: load start options: \(error.localizedDescription)")
+        }
+        if let persistedOptions {
+            if let startOptions {
+                return persistedOptions.merging(startOptions) { _, new in new }
+            }
+            return persistedOptions
+        }
+        throw ExtensionStartupError("(packet-tunnel) error: missing start options")
+    }
+
+    #if os(macOS)
+        private var xpcListener: NSXPCListener!
+        private var xpcService: CommandXPCService!
+        private var locationManager: CLLocationManager?
+        private var locationDelegate: stubLocationDelegate?
+    #endif
 
     private var stderrTailTask: Task<Void, Never>?
 
-//    private func dnsSelfTest() {
-//        DispatchQueue.global().async {
-//            var hints = addrinfo(
-//                ai_flags: 0,
-//                ai_family: AF_UNSPEC,
-//                ai_socktype: SOCK_STREAM,
-//                ai_protocol: 0,
-//                ai_addrlen: 0,
-//                ai_addr: nil,
-//                ai_canonname: nil,
-//                ai_next: nil
-//            )
-//
-//            var res: UnsafeMutablePointer<addrinfo>?
-//            let rc = getaddrinfo("example.com", "443", &hints, &res)
-//            if rc == 0 {
-//                self.writeMessage("[dns-test] example.com resolved OK")
-//                freeaddrinfo(res)
-//            } else {
-//                self.writeMessage("[dns-test] example.com resolve FAIL: \(String(cString: gai_strerror(rc)))")
-//            }
-//        }
-//    }
-
-
-    private func startStderrTail(_ groupURL: URL) {
-        let logURL = groupURL.appendingPathComponent("stderr.log")
+    private func startStderrTail(_ fileURL: URL) {
         stderrTailTask?.cancel()
-        stderrTailTask = Task.detached { [weak self] in
-            guard let self else { return }
-            // ждём пока файл появится
-            for _ in 0..<50 {
-                if FileManager.default.fileExists(atPath: logURL.path) { break }
-                try? await Task.sleep(nanoseconds: 100 * NSEC_PER_MSEC)
-            }
-            guard let fh = try? FileHandle(forReadingFrom: logURL) else { return }
-            // читаем "с конца"
-            do {
-                let end = try fh.seekToEnd()
-                var offset = end
-                while !Task.isCancelled {
-                    // если появились новые данные — читаем
-                    let newEnd = try fh.seekToEnd()
-                    if newEnd > offset {
-                        try fh.seek(toOffset: offset)
-                        let data = try fh.read(upToCount: Int(newEnd - offset)) ?? Data()
-                        offset = newEnd
+        stderrTailTask = Task.detached { [fileURL] in
+            var offset: UInt64 = 0
+
+            while !Task.isCancelled {
+                do {
+                    let handle = try FileHandle(forReadingFrom: fileURL)
+                    defer { try? handle.close() }
+
+                    let end = try handle.seekToEnd()
+                    if end > offset {
+                        try handle.seek(toOffset: offset)
+                        let data = try handle.readToEnd() ?? Data()
+                        offset = end
+
                         if let text = String(data: data, encoding: .utf8), !text.isEmpty {
+                            // Чтобы не спамить огромными кусками — можно разбить по строкам
                             for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
-                                self.writeMessage("[stderr] \(line)")
+                                Self.logger.error("stderr: \(String(line), privacy: .public)")
                             }
                         }
                     }
-                    try? await Task.sleep(nanoseconds: 200 * NSEC_PER_MSEC)
+                } catch {
+                    // файл может ещё не существовать первые мгновения — игнорируем
                 }
-            } catch {
-                self.writeMessage("[stderr-tail] error: \(error)")
-            }
-            try? fh.close()
-        }
-    }
 
-
-    private func writeMarker(_ filename: String, _ message: String) {
-        guard let groupURL = FileManager.default
-        .containerURL(forSecurityApplicationGroupIdentifier: "group.ru.ravel57.ultunnel.ios")
-        else { return }
-        let url = groupURL.appendingPathComponent(filename)
-        let line = "\(Date()) \(message)\n"
-        try? line.data(using: .utf8)?.write(to: url, options: .atomic)
-    }
-
-    override open func startTunnel(
-        options: [String : NSObject]?,
-        completionHandler: @escaping (Error?) -> Void
-    ) {
-        writeMarker("ext_entered.txt", "ENTER startTunnel")
-
-        Task {
-            do {
-                try await startTunnelImpl(options: options)
-                writeMarker("ext_ok.txt", "OK")
-                completionHandler(nil)
-            } catch {
-                writeMarker("ext_error.txt", "ERROR: \(error)")
-                completionHandler(error)
+                try? await Task.sleep(nanoseconds: 500_000_000) // 0.5s
             }
         }
     }
+    
+    override open func startTunnel(options startOptions: [String: NSObject]?) async throws {
+        let basePath: String
+        let workingPath: String
+        let tempPath: String
 
-//    override open func startTunnel(options _: [String: NSObject]?) async throws {
-    private func startTunnelImpl(options: [String: NSObject]?) async throws {
-        guard let groupURL = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: "group.ru.ravel57.ultunnel.ios")
-        else {
-            throw ExtensionStartupError("(packet-tunnel) error: AppGroup not found")
+        #if os(macOS)
+            if Variant.useSystemExtension {
+                let containerURL = FileManager.default.homeDirectoryForCurrentUser
+                basePath = containerURL.path
+                workingPath = containerURL.appendingPathComponent("Working").path
+                tempPath = containerURL.appendingPathComponent("Temp").path
+            } else {
+                basePath = FilePath.sharedDirectory.relativePath
+                workingPath = FilePath.workingDirectory.relativePath
+                tempPath = FilePath.cacheDirectory.relativePath
+            }
+        #else
+            basePath = FilePath.sharedDirectory.relativePath
+            workingPath = FilePath.workingDirectory.relativePath
+            tempPath = FilePath.cacheDirectory.relativePath
+        #endif
+
+        startOptionsURL = URL(fileURLWithPath: basePath).appendingPathComponent(ExtensionStartOptions.snapshotFileName)
+
+        #if os(macOS)
+            if Variant.useSystemExtension {
+                let socketPath = basePath + "/command.sock"
+                let machServiceName = AppConfiguration.appGroupID + ".system"
+                xpcService = CommandXPCService(socketPath: socketPath)
+                xpcListener = NSXPCListener(machServiceName: machServiceName)
+                xpcListener.delegate = xpcService
+            }
+        #endif
+
+        let effectiveOptions = try resolveStartOptions(startOptions)
+        if effectiveOptions["configContent"] == nil {
+            throw ExtensionStartupError("(packet-tunnel) error: missing configContent in tunnel options")
         }
-        let sockURL = groupURL.appendingPathComponent("command.sock")
-        try? FileManager.default.removeItem(at: sockURL)
+        do {
+            try persistStartOptions(effectiveOptions)
+        } catch {
+            throw ExtensionStartupError("(packet-tunnel) error: persist start options: \(error.localizedDescription)")
+        }
+
+        applyStartOptions(effectiveOptions)
 
         let options = LibboxSetupOptions()
-        options.basePath = groupURL.path
-        options.workingPath = groupURL.path
-        options.tempPath = groupURL.path
+        options.basePath = basePath
+        options.workingPath = workingPath
+        options.tempPath = tempPath
+
         options.logMaxLines = 3000
+
+        #if os(tvOS)
+            if let port = effectiveOptions["commandServerPort"] as? NSNumber {
+                options.commandServerListenPort = port.int32Value
+            }
+            if let secret = effectiveOptions["commandServerSecret"] as? String {
+                options.commandServerSecret = secret
+            }
+        #endif
 
         var setupError: NSError?
         LibboxSetup(options, &setupError)
@@ -127,34 +182,55 @@ open class ExtensionProvider: NEPacketTunnelProvider {
             throw ExtensionStartupError("(packet-tunnel) error: setup service: \(setupError.localizedDescription)")
         }
 
+        let stderrPath = URL(fileURLWithPath: tempPath, isDirectory: true).appendingPathComponent("stderr.log").path
         var stderrError: NSError?
-        LibboxRedirectStderr(groupURL.appendingPathComponent("stderr.log").path, &stderrError)
+        LibboxRedirectStderr(stderrPath, &stderrError)
         if let stderrError {
             throw ExtensionStartupError("(packet-tunnel) redirect stderr error: \(stderrError.localizedDescription)")
         }
-        startStderrTail(groupURL)
+        startStderrTail(URL(fileURLWithPath: stderrPath))
 
-        await LibboxSetMemoryLimit(!SharedPreferences.ignoreMemoryLimit.get())
+        #if !os(macOS)
+            let ignoreMemoryLimit = (effectiveOptions["ignoreMemoryLimit"] as? NSNumber)?.boolValue ?? false
+            LibboxSetMemoryLimit(!ignoreMemoryLimit)
+        #endif
 
-        if platformInterface == nil {
-            platformInterface = ExtensionPlatformInterface(self)
-        }
         var error: NSError?
         commandServer = LibboxNewCommandServer(platformInterface, platformInterface, &error)
         if let error {
             throw ExtensionStartupError("(packet-tunnel): create command server error: \(error.localizedDescription)")
         }
         do {
-            NSLog("🟢 ABOUT TO START COMMAND SERVER")
-            try commandServer?.start()
-            NSLog("🟢 COMMAND SERVER STARTED")
+            try commandServer!.start()
         } catch {
             NSLog("FAILED TO START COMMAND SERVER")
             throw ExtensionStartupError("(packet-tunnel): start command server error: \(error.localizedDescription)")
         }
+
+        #if os(macOS)
+            if Variant.useSystemExtension {
+                xpcListener.resume()
+                Self.logger.info("set Command Server")
+                xpcService.commandServer = commandServer
+            }
+        #endif
+
         writeMessage("(packet-tunnel): Here I stand")
-        try await startService()
-//        dnsSelfTest()
+        do {
+            try await startService()
+        } catch {
+            #if os(macOS)
+                if Variant.useSystemExtension {
+                    xpcService.markServiceNotReady(error)
+                }
+            #endif
+            throw error
+        }
+        #if os(macOS)
+            if Variant.useSystemExtension {
+                xpcService.markServiceReady()
+            }
+        #endif
         #if os(iOS)
             if #available(iOS 18.0, *) {
                 ControlCenter.shared.reloadControls(ofKind: ExtensionProfile.controlKind)
@@ -167,7 +243,7 @@ open class ExtensionProvider: NEPacketTunnelProvider {
             commandServer.writeMessage(2, message: message)
         }
     }
-    
+
     private func appendSharedLog(_ message: String) {
         let url = FilePath.sharedDirectory.appendingPathComponent("extension.log")
         let line = "\(Date()) \(message)\n"
@@ -184,106 +260,27 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     }
 
     private func startService() async throws {
-        let profile: Profile?
-        do {
-            profile = try await ProfileManager.get(Int64(SharedPreferences.selectedProfileID.get()))
-        } catch {
-            throw ExtensionStartupError("(packet-tunnel) error: read selected profile: \(error.localizedDescription)")
-        }
-        guard let profile else {
-            throw ExtensionStartupError("(packet-tunnel) error: missing selected profile")
-        }
-        let configContentRaw: String
-        do {
-            configContentRaw = try profile.read()
-        } catch {
-            throw ExtensionStartupError("(packet-tunnel) error: read config file \(profile.path): \(error.localizedDescription)")
-        }
-        let trimmed = configContentRaw.drop(while: { $0.isWhitespace || $0 == "\n" || $0 == "\t" || $0 == "\r" })
-        let configContent: String = {
-            guard trimmed.first == "\"" else { return configContentRaw }
-            guard
-                let data = configContentRaw.data(using: .utf8),
-                let decoded = try? JSONSerialization.jsonObject(with: data, options: []) as? String
-            else { return configContentRaw }
-            return decoded
-        }()
-        let rootObj: Any
-        do {
-            rootObj = try JSONSerialization.jsonObject(with: Data(configContent.utf8), options: [])
-        } catch {
-            throw ExtensionStartupError("(packet-tunnel) error: invalid config JSON: \(error.localizedDescription)")
-        }
-        guard var root = rootObj as? [String: Any] else {
-            throw ExtensionStartupError("(packet-tunnel) error: config root is not object")
+        guard let configContent = tunnelOptions?["configContent"] as? String else {
+            throw ExtensionStartupError("(packet-tunnel) error: missing configContent in tunnel options")
         }
 
-        // 3) normalize tun inbound: inet4_address/inet6_address -> address (array)
-        if var inbounds = root["inbounds"] as? [[String: Any]] {
-            for i in inbounds.indices {
-                guard (inbounds[i]["type"] as? String) == "tun" else { continue }
-
-                // собрать address как массив строк
-                var address: [String] = []
-
-                // если уже есть "address"
-                if let a = inbounds[i]["address"] as? [String] {
-                    address.append(contentsOf: a)
-                } else if let a = inbounds[i]["address"] as? String {
-                    address.append(a)
-                }
-
-                // старые поля (могут быть String или [String])
-                if let v4 = inbounds[i]["inet4_address"] as? String {
-                    address.append(v4)
-                } else if let v4 = inbounds[i]["inet4_address"] as? [String] {
-                    address.append(contentsOf: v4)
-                }
-
-                if let v6 = inbounds[i]["inet6_address"] as? String {
-                    address.append(v6)
-                } else if let v6 = inbounds[i]["inet6_address"] as? [String] {
-                    address.append(contentsOf: v6)
-                }
-
-                // применить
-                if !address.isEmpty {
-                    // удалить дубли, но сохранить порядок
-                    var seen = Set<String>()
-                    let uniq = address.filter { seen.insert($0).inserted }
-                    inbounds[i]["address"] = uniq
-                }
-
-                inbounds[i].removeValue(forKey: "inet4_address")
-                inbounds[i].removeValue(forKey: "inet6_address")
-            }
-            root["inbounds"] = inbounds
-        }
-
-        // 4) serialize обратно
-        let normalizedData: Data
-        do {
-            normalizedData = try JSONSerialization.data(withJSONObject: root, options: [])
-        } catch {
-            throw ExtensionStartupError("(packet-tunnel) error: failed to serialize normalized config: \(error.localizedDescription)")
-        }
-        guard let normalizedJSON = String(data: normalizedData, encoding: .utf8) else {
-            throw ExtensionStartupError("(packet-tunnel) error: failed to encode normalized config")
-        }
-
-        // 5) start
         let options = LibboxOverrideOptions()
         do {
-            try commandServer?.startOrReloadService(normalizedJSON, options: options)
+            try commandServer!.startOrReloadService(configContent, options: options)
         } catch {
             throw ExtensionStartupError("(packet-tunnel) error: start service: \(error.localizedDescription)")
         }
+        #if os(macOS)
+            if !Variant.useSystemExtension, commandServer!.needWIFIState() {
+                locationManager = CLLocationManager()
+                locationDelegate = stubLocationDelegate()
+                locationManager!.delegate = locationDelegate
+                locationManager!.requestLocation()
+            }
+        #endif
     }
 
     #if os(macOS)
-
-        private var locationManager: CLLocationManager?
-        private var locationDelegate: stubLocationDelegate?
 
         class stubLocationDelegate: NSObject, CLLocationManagerDelegate {
             func locationManagerDidChangeAuthorization(_: CLLocationManager) {}
@@ -299,11 +296,9 @@ open class ExtensionProvider: NEPacketTunnelProvider {
         do {
             try commandServer?.closeService()
         } catch {
-            writeMessage("(packet-tunnel) error: stop service: \(error.localizedDescription)")
+            writeMessage("(packet-tunnel) stop service: \(error.localizedDescription)")
         }
-        if let platformInterface {
-            platformInterface.reset()
-        }
+        platformInterface.reset()
     }
 
     func reloadService() async throws {
@@ -318,6 +313,8 @@ open class ExtensionProvider: NEPacketTunnelProvider {
 
     override open func stopTunnel(with reason: NEProviderStopReason) async {
         writeMessage("(packet-tunnel) stopping, reason: \(reason)")
+        stderrTailTask?.cancel()
+        stderrTailTask = nil
         stopService()
         if let server = commandServer {
             try? await Task.sleep(nanoseconds: 100 * NSEC_PER_MSEC)
@@ -325,9 +322,18 @@ open class ExtensionProvider: NEPacketTunnelProvider {
             commandServer = nil
         }
         #if os(macOS)
-            if reason == .userInitiated {
-                await SharedPreferences.startedByUser.set(reason == .userInitiated)
+            if Variant.useSystemExtension {
+                xpcService.markServiceNotReady(NSError(domain: "CommandXPC", code: -1, userInfo: [
+                    NSLocalizedDescriptionKey: "Command server stopped",
+                ]))
+                xpcListener.invalidate()
+                xpcListener = nil
+                xpcService.commandServer = nil
+                xpcService = nil
+                UserServiceEndpointRegistry.shared.clear()
             }
+            locationManager = nil
+            locationDelegate = nil
         #endif
         #if os(iOS)
             if #available(iOS 18.0, *) {
@@ -337,7 +343,15 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     }
 
     override open func handleAppMessage(_ messageData: Data) async -> Data? {
-        messageData
+        do {
+            let options = try ExtensionStartOptions.decode(messageData)
+            applyStartOptions(options)
+            try persistStartOptions(options)
+            try await reloadService()
+            return nil
+        } catch {
+            return error.localizedDescription.data(using: .utf8)
+        }
     }
 
     override open func sleep() async {
