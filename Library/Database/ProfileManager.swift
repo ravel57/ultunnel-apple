@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import Network
 
 public enum ProfileManager {
 
@@ -319,7 +320,189 @@ public enum ProfileManager {
         return value
     }
 
+    public nonisolated static func checkProfileConfig(_ profileID: Int64) async throws -> String {
+        guard let profile = try await get(profileID) else {
+            throw configCheckError("Профиль не найден")
+        }
 
+        let configContent = try await profile.readAsync()
+        return try await checkConfigContent(configContent)
+    }
+
+    private static func checkConfigContent(_ configContent: String) async throws -> String {
+        guard let data = configContent.data(using: .utf8) else {
+            throw configCheckError("Конфиг не удалось прочитать как UTF-8")
+        }
+
+        let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+
+        guard let json = object as? [String: Any] else {
+            throw configCheckError("Корневой элемент конфига должен быть JSON-объектом")
+        }
+
+        guard let outbounds = json["outbounds"] as? [[String: Any]], !outbounds.isEmpty else {
+            throw configCheckError("В конфиге нет секции outbounds")
+        }
+
+        guard let endpoint = firstCheckableOutbound(from: outbounds) else {
+            throw configCheckError("Не найден outbound с server и server_port")
+        }
+
+        try await checkTCPConnection(
+            host: endpoint.host,
+            port: endpoint.port,
+            timeout: 5
+        )
+
+        return "\(endpoint.type) \(endpoint.host):\(endpoint.port)"
+    }
+
+    private struct CheckableOutbound: Sendable {
+        let type: String
+        let host: String
+        let port: UInt16
+    }
+
+    private static func firstCheckableOutbound(from outbounds: [[String: Any]]) -> CheckableOutbound? {
+        let ignoredTypes: Set<String> = [
+            "direct",
+            "block",
+            "dns",
+            "selector",
+            "urltest"
+        ]
+
+        for outbound in outbounds {
+            let type = outbound["type"] as? String ?? "unknown"
+
+            if ignoredTypes.contains(type) {
+                continue
+            }
+
+            guard let host = outbound["server"] as? String, !host.isEmpty else {
+                continue
+            }
+
+            guard let rawPort = outbound["server_port"] ?? outbound["serverPort"] ?? outbound["port"],
+            let portInt = intValue(rawPort),
+            portInt > 0,
+            portInt <= 65535
+            else {
+                continue
+            }
+
+            return CheckableOutbound(
+                type: type,
+                host: host,
+                port: UInt16(portInt)
+            )
+        }
+
+        return nil
+    }
+
+    private static func intValue(_ value: Any) -> Int? {
+        if let value = value as? Int {
+            return value
+        }
+
+        if let value = value as? UInt16 {
+            return Int(value)
+        }
+
+        if let value = value as? NSNumber {
+            return value.intValue
+        }
+
+        if let value = value as? String {
+            return Int(value)
+        }
+
+        return nil
+    }
+
+    private static func checkTCPConnection(
+        host: String,
+        port: UInt16,
+        timeout: TimeInterval
+    ) async throws {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+            throw configCheckError("Некорректный порт: \(port)")
+        }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let connection = NWConnection(
+                host: NWEndpoint.Host(host),
+                port: nwPort,
+                using: .tcp
+            )
+            let box = ConnectionCheckBox()
+            func finishSuccess() {
+                box.finish {
+                    connection.cancel()
+                    continuation.resume()
+                }
+            }
+
+            func finishFailure(_ message: String) {
+                box.finish {
+                    connection.cancel()
+                    continuation.resume(throwing: configCheckError(message))
+                }
+            }
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    finishSuccess()
+
+                case .failed(let nwError):
+                    finishFailure("Нет подключения к \(host):\(port). \(nwError.localizedDescription)")
+
+                case .waiting(let nwError):
+                    finishFailure("Ожидание подключения к \(host):\(port). \(nwError.localizedDescription)")
+
+                case .cancelled:
+                    break
+
+                default:
+                    break
+                }
+            }
+            let queue = DispatchQueue(label: "profile.config.check.\(UUID().uuidString)")
+            connection.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + timeout) {
+                finishFailure("Таймаут подключения к \(host):\(port)")
+            }
+        }
+    }
+
+    private final class ConnectionCheckBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var completed = false
+
+        func finish(_ action: () -> Void) {
+            lock.lock()
+
+            guard !completed else {
+                lock.unlock()
+                return
+            }
+
+            completed = true
+            lock.unlock()
+
+            action()
+        }
+    }
+
+    private static func configCheckError(_ message: String) -> NSError {
+        NSError(
+            domain: "ProfileConfigCheck",
+            code: -1,
+            userInfo: [
+                NSLocalizedDescriptionKey: message
+            ]
+        )
+    }
 
     public nonisolated static func uniqueName(_ baseName: String) async throws -> String {
         let profiles = try await list()

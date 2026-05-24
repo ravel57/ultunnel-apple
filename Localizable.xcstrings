@@ -8285,6 +8285,9 @@
         }
       }
     },
+    "VPN restore failed" : {
+
+    },
     "VPN will not connect automatically." : {
       "localizations" : {
         "fa" : {
@@ -8482,6 +8485,12 @@
       }
     },
     "Обновить конфиги" : {
+
+    },
+    "Проверить конфиги" : {
+
+    },
+    "Проверка..." : {
 
     }
   },
