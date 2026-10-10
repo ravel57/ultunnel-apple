@@ -325,8 +325,11 @@ public final class DashboardViewModel: BaseViewModel {
 @available(iOS 16.0, macOS 13.0, tvOS 17.0, *)
 extension ExtensionProfile {
     public nonisolated func checkLastDisconnectError() async -> AlertState? {
+        #if os(tvOS)
+        return nil
+        #else
         do {
-            try await fetchLastDisconnectError()
+            await fetchLastDisconnectError()
             return nil
         } catch {
             let nsError = error as NSError
@@ -342,6 +345,7 @@ extension ExtensionProfile {
             #endif
             return AlertState(action: "fetch last disconnect error", error: nsError)
         }
+        #endif
     }
 
     #if os(macOS)

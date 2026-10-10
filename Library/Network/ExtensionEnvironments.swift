@@ -215,19 +215,23 @@ public class ExtensionEnvironments: ObservableObject {
     public func connect() {
         if Variant.screenshotMode { return }
         guard let profile = extensionProfile else {
+            print("📊 ExtensionEnvironments.connect(): no extensionProfile")
             return
         }
-
+        print("📊 ExtensionEnvironments.connect(): VPN status =", profile.status.rawValue)
+        print("📊 ExtensionEnvironments.connect(): commandClient.isConnected =", commandClient.isConnected)
         guard profile.status.isConnected else {
+            print("📊 ExtensionEnvironments.connect(): VPN is not connected, skip")
             return
         }
-
         guard !commandClient.isConnected else {
+            print("📊 ExtensionEnvironments.connect(): commandClient already connected, skip")
             return
         }
 
         Task {
-            try? await Task.sleep(nanoseconds: 500_000_000) // 0.5 сек
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            print("📊 ExtensionEnvironments.connect(): commandClient.connect()")
             commandClient.connect()
         }
     }

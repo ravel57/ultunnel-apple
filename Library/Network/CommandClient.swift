@@ -251,11 +251,16 @@ public class CommandClient: ObservableObject {
         clientOptions.statusInterval = Int64(NSEC_PER_SEC)
         let client = LibboxNewCommandClient(clientHandler(self, connectionToken: token), clientOptions)!
         do {
+            logger.debug("📊 CommandClient connecting...")
             try client.connect()
+            logger.debug("✅ CommandClient connect() returned successfully")
         } catch {
+            logger.error("❌ CommandClient connect failed: \(error.localizedDescription, privacy: .public)")
+            print("❌ CommandClient connect failed:", error.localizedDescription)
             await finishConnectionAttempt(token: token, client: nil)
             return
         }
+
         await finishConnectionAttempt(token: token, client: client)
     }
 
@@ -293,6 +298,7 @@ public class CommandClient: ObservableObject {
         func connected() {
             DispatchQueue.main.async { [self] in
                 guard isActiveConnection() else { return }
+                print("✅ CommandClient connected")
                 if commandClient.connectionTypes.contains(.log) {
                     commandClient.logList = []
                 }

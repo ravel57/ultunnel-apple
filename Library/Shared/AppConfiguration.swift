@@ -23,7 +23,11 @@ public enum AppConfiguration {
     }
 
     public static var extensionBundleID: String {
-        "\(packageName).extension"
+        #if os(tvOS)
+        "ru.ravel57.ultunnel.tvos.ultunnel-tunnel"
+        #else
+        "ru.ravel57.ultunnel.ios.ultunnel-tunnel"
+        #endif
     }
 
     public static var systemExtensionBundleID: String {

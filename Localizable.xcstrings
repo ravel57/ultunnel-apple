@@ -6186,6 +6186,9 @@
         }
       }
     },
+    "Read from connection: %@" : {
+
+    },
     "Real-time Speed" : {
       "localizations" : {
         "fa" : {
@@ -6325,6 +6328,9 @@
           }
         }
       }
+    },
+    "Remote error: %@" : {
+
     },
     "Required" : {
       "localizations" : {
@@ -7791,6 +7797,9 @@
         }
       }
     },
+    "To import configurations from your iPhone or iPad, make sure ultunnel is the **same version** on both devices and **VPN is disabled**." : {
+
+    },
     "Traffic" : {
       "localizations" : {
         "fa" : {
@@ -8042,6 +8051,9 @@
           }
         }
       }
+    },
+    "Unknown message type %u" : {
+
     },
     "Unsaved Changes" : {
       "localizations" : {

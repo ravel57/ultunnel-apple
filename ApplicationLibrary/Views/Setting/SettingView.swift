@@ -26,7 +26,9 @@ public struct SettingView: View {
 
     @EnvironmentObject private var environments: ExtensionEnvironments
     @Environment(\.selection) private var selection
+
     @State private var isReloadingConfigs = false
+    @StateObject private var viewModel = SettingViewModel()
 
     private enum Tabs: CaseIterable, Identifiable {
         var id: Self { self }
@@ -36,6 +38,7 @@ public struct SettingView: View {
         case packetTunnel
         case onDemandRules
         case profileOverride
+
         #if os(macOS)
         case sponsors
         #endif
@@ -43,12 +46,18 @@ public struct SettingView: View {
         #if os(macOS)
         var page: SettingsPage {
             switch self {
-            case .app: return .app
-            case .core: return .core
-            case .packetTunnel: return .packetTunnel
-            case .onDemandRules: return .onDemandRules
-            case .profileOverride: return .profileOverride
-            case .sponsors: return .sponsors
+            case .app:
+                return .app
+            case .core:
+                return .core
+            case .packetTunnel:
+                return .packetTunnel
+            case .onDemandRules:
+                return .onDemandRules
+            case .profileOverride:
+                return .profileOverride
+            case .sponsors:
+                return .sponsors
             }
         }
         #endif
@@ -59,26 +68,38 @@ public struct SettingView: View {
 
         var title: String {
             switch self {
-            case .app: return String(localized: "App")
-            case .core: return String(localized: "Core")
-            case .packetTunnel: return String(localized: "Packet Tunnel")
-            case .onDemandRules: return String(localized: "On Demand Rules")
-            case .profileOverride: return String(localized: "Profile Override")
+            case .app:
+                return String(localized: "App")
+            case .core:
+                return String(localized: "Core")
+            case .packetTunnel:
+                return String(localized: "Packet Tunnel")
+            case .onDemandRules:
+                return String(localized: "On Demand Rules")
+            case .profileOverride:
+                return String(localized: "Profile Override")
             #if os(macOS)
-            case .sponsors: return String(localized: "Sponsors")
+            case .sponsors:
+                return String(localized: "Sponsors")
             #endif
             }
         }
 
         private var iconImage: String {
             switch self {
-            case .app: return "app.badge.fill"
-            case .core: return "shippingbox.fill"
-            case .packetTunnel: return "aspectratio.fill"
-            case .onDemandRules: return "filemenu.and.selection"
-            case .profileOverride: return "square.dashed.inset.filled"
+            case .app:
+                return "app.badge.fill"
+            case .core:
+                return "shippingbox.fill"
+            case .packetTunnel:
+                return "aspectratio.fill"
+            case .onDemandRules:
+                return "filemenu.and.selection"
+            case .profileOverride:
+                return "square.dashed.inset.filled"
             #if os(macOS)
-            case .sponsors: return "heart.fill"
+            case .sponsors:
+                return "heart.fill"
             #endif
             }
         }
@@ -87,13 +108,19 @@ public struct SettingView: View {
         var contentView: some View {
             Group {
                 switch self {
-                case .app: AppView()
-                case .core: CoreView()
-                case .packetTunnel: PacketTunnelView()
-                case .onDemandRules: OnDemandRulesView()
-                case .profileOverride: ProfileOverrideView()
+                case .app:
+                    AppView()
+                case .core:
+                    CoreView()
+                case .packetTunnel:
+                    PacketTunnelView()
+                case .onDemandRules:
+                    OnDemandRulesView()
+                case .profileOverride:
+                    ProfileOverrideView()
                 #if os(macOS)
-                case .sponsors: SponsorsView()
+                case .sponsors:
+                    SponsorsView()
                 #endif
                 }
             }
@@ -106,9 +133,15 @@ public struct SettingView: View {
         @MainActor
         var navigationLink: some View {
             #if os(macOS)
-            FormNavigationLink(value: page) { label }
+            FormNavigationLink(value: page) {
+                label
+            }
             #else
-            FormNavigationLink { contentView } label: { label }
+            FormNavigationLink {
+                contentView
+            } label: {
+                label
+            }
             #endif
         }
     }
@@ -118,51 +151,53 @@ public struct SettingView: View {
     private static func destinationView(for page: SettingsPage) -> some View {
         Group {
             switch page {
-            case .app: AppView()
-            case .core: CoreView()
-            case .packetTunnel: PacketTunnelView()
-            case .onDemandRules: OnDemandRulesView()
-            case .profileOverride: ProfileOverrideView()
-            case .sponsors: SponsorsView()
+            case .app:
+                AppView()
+            case .core:
+                CoreView()
+            case .packetTunnel:
+                PacketTunnelView()
+            case .onDemandRules:
+                OnDemandRulesView()
+            case .profileOverride:
+                ProfileOverrideView()
+            case .sponsors:
+                SponsorsView()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
     #endif
 
-    @StateObject private var viewModel = SettingViewModel()
-
     public init() {}
 
     public var body: some View {
         FormView {
-            #if !os(tvOS)
             Section(header: Text("Access Key")) {
-                TextField("Enter your access key", text: $accessKey)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                accessKeyTextField
+            }
+
+            #if !os(macOS)
+            Section {
+                Button {
+                    Task {
+                        await reloadConfigsAndOpenDashboard()
+                    }
+                } label: {
+                    HStack {
+                        Label("Обновить конфиги", systemImage: "arrow.clockwise")
+
+                        Spacer()
+
+                        if isReloadingConfigs {
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(isReloadingConfigs || accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             #endif
 
-            
-            #if os(iOS)
-                Section {
-                    Button {
-                        Task {
-                            await reloadConfigsAndOpenDashboard()
-                        }
-                    } label: {
-                        HStack {
-                            Label("Обновить конфиги", systemImage: "arrow.clockwise")
-                            Spacer()
-                            if isReloadingConfigs {
-                                ProgressView()
-                            }
-                        }
-                    }
-                    .disabled(isReloadingConfigs || accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            #endif
-            
             #if os(macOS)
             Tabs.app.navigationLink
             #endif
@@ -183,21 +218,39 @@ public struct SettingView: View {
         }
         #endif
     }
-    
+
+    @ViewBuilder
+    private var accessKeyTextField: some View {
+        #if os(tvOS)
+        TextField("Enter your access key", text: $accessKey)
+            .textInputAutocapitalization(.never)
+            .disableAutocorrection(true)
+        #else
+        TextField("Enter your access key", text: $accessKey)
+            .textFieldStyle(RoundedBorderTextFieldStyle())
+            .textInputAutocapitalization(.never)
+            .disableAutocorrection(true)
+        #endif
+    }
+
     #if !os(macOS)
-        private func reloadConfigsAndOpenDashboard() async {
-            guard !isReloadingConfigs else { return }
-
-            isReloadingConfigs = true
-            defer { isReloadingConfigs = false }
-
-            await ProfileManager.reload(accessKey: accessKey)
-            await environments.reload()
-
-            await MainActor.run {
-                environments.profileUpdate.send()
-                selection.wrappedValue = .dashboard
-            }
+    private func reloadConfigsAndOpenDashboard() async {
+        guard !isReloadingConfigs else {
+            return
         }
+
+        isReloadingConfigs = true
+        defer {
+            isReloadingConfigs = false
+        }
+
+        await ProfileManager.reload(accessKey: accessKey)
+        await environments.reload()
+
+        await MainActor.run {
+            environments.profileUpdate.send()
+            selection.wrappedValue = .dashboard
+        }
+    }
     #endif
 }

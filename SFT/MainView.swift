@@ -7,6 +7,9 @@ import SwiftUI
 struct MainView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var environments: ExtensionEnvironments
+
+    @AppStorage("accessKey") private var accessKey: String = ""
+
     @State private var selection: NavigationPage = {
         if Variant.screenshotMode,
            let pageValue = ProcessInfo.processInfo.environment["SCREENSHOT_PAGE"],
@@ -14,6 +17,7 @@ struct MainView: View {
         {
             return page
         }
+
         return .dashboard
     }()
 
@@ -28,7 +32,9 @@ struct MainView: View {
                         .focusSection()
                 }
                 .tag(page)
-                .tabItem { page.label }
+                .tabItem {
+                    page.label
+                }
             }
         }
         .onAppear {
@@ -38,16 +44,17 @@ struct MainView: View {
             {
                 selection = page
             }
+
+            if accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                selection = .settings
+            }
+
+            FilePath.createDirectoriesIfNeeded()
             environments.postReload()
         }
-        .onChangeCompat(of: scenePhase) { newValue in
-            if newValue == .active {
+        .onChangeCompat(of: scenePhase) {
+            if scenePhase == .active {
                 environments.postReload()
-            }
-        }
-        .onChangeCompat(of: selection) { newValue in
-            if newValue == .logs {
-                environments.connect()
             }
         }
         .globalChecks()

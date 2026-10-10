@@ -108,7 +108,6 @@ public enum ProfileManager {
         try FileManager.default.createDirectory(at: configDirectory, withIntermediateDirectories: true)
         print("✅ Директория configs создана в App Group: \(configDirectory.path)")
 
-        // Определяем путь: используем то, что уже лежит в profile.path (это важно!)
         let configFilePath: URL
         if !profile.path.isEmpty {
             configFilePath = URL(fileURLWithPath: profile.path)
@@ -119,12 +118,11 @@ public enum ProfileManager {
             } else {
                 id = try await nextID()
             }
+
             configFilePath = configDirectory.appendingPathComponent("\(id).json")
             profile.path = configFilePath.path
-
         }
 
-        // Нормализуем JSON (если пришла JSON-строка в кавычках) и вычищаем null-поля
         let normalized = try normalizeConfigJSON(jsonData)
 
         try normalized.write(to: configFilePath, atomically: true, encoding: .utf8)
@@ -144,6 +142,7 @@ public enum ProfileManager {
                 NSLocalizedDescriptionKey: "Config file is not readable: \(configFilePath.path)"
             ])
         }
+
         print("✅ Файл доступен для чтения.")
 
         try await create(profile)
@@ -152,27 +151,44 @@ public enum ProfileManager {
 
     public static func reload(accessKey: String) async {
         do {
-            let urlString = "https://admin.ultunnel.ru/api/v1/get-users-proxy-servers-singbox?secretKey=\(accessKey)&platform=ios"
+            let trimmedAccessKey = accessKey.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            guard !trimmedAccessKey.isEmpty else {
+                print("⚠ Access Key пустой.")
+                return
+            }
+
+            #if os(tvOS)
+                let platform = "ios"
+            #else
+                let platform = "ios"
+            #endif
+
+            guard let encodedAccessKey = trimmedAccessKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+                print("❌ Не удалось закодировать Access Key.")
+                return
+            }
+
+            let urlString = "https://admin.ultunnel.ru/api/v1/get-users-proxy-servers-singbox?secretKey=\(encodedAccessKey)&platform=\(platform)"
+
             guard let fetchedData = try await fetchData(from: urlString), !fetchedData.isEmpty else {
                 print("⚠ Нет новых конфигураций.")
                 return
             }
 
-            // Чистим БД
             let existing = try await list()
             for p in existing {
-                // Можно и не удалять файлы, но так не копится мусор.
                 if !p.path.isEmpty {
                     try? FileManager.default.removeItem(atPath: p.path)
                 }
                 try await delete(p)
             }
 
-            // Чистим папку configs полностью (на всякий случай)
             let configDirectory = FilePath.sharedDirectory.appendingPathComponent("configs", isDirectory: true)
             if FileManager.default.fileExists(atPath: configDirectory.path) {
                 try? FileManager.default.removeItem(at: configDirectory)
             }
+
             try FileManager.default.createDirectory(at: configDirectory, withIntermediateDirectories: true)
 
             for config in fetchedData {
@@ -188,6 +204,12 @@ public enum ProfileManager {
                 )
 
                 try await createProfileFile(profile: profile, jsonData: config.content)
+            }
+            let profiles = try await list()
+
+            if let firstProfile = profiles.first, let id = firstProfile.id {
+                await SharedPreferences.selectedProfileID.set(id)
+                print("✅ Selected profile ID: \(id)")
             }
         } catch {
             print("❌ Ошибка при обновлении профилей: \(error.localizedDescription)")
@@ -208,10 +230,12 @@ public enum ProfileManager {
         guard let url = URL(string: urlString) else {
             throw URLError(.badURL)
         }
+
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
 
         let (responseData, response) = try await URLSession.shared.data(for: request)
+
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }
@@ -223,7 +247,9 @@ public enum ProfileManager {
         var parsedConfigs: [ConfigFileFromServer] = []
 
         for jsonDict in jsonObject {
-            guard let configsArray = jsonDict["configs"] as? [String] else { continue }
+            guard let configsArray = jsonDict["configs"] as? [String] else {
+                continue
+            }
 
             for jsonString in configsArray {
                 guard
@@ -237,7 +263,9 @@ public enum ProfileManager {
                 let outboundType = outbounds?.first?["type"] as? String ?? "null"
 
                 let cleanedAny = stripNulls(dict)
-                guard let cleanedDict = cleanedAny as? [String: Any] else { continue }
+                guard let cleanedDict = cleanedAny as? [String: Any] else {
+                    continue
+                }
 
                 let cleanedJson = dictionaryToJSONString(cleanedDict) ?? "{}"
                 let serverName = jsonDict["server"] as? String ?? "unknown"
@@ -255,29 +283,33 @@ public enum ProfileManager {
     }
 
     private static func dictionaryToJSONString(_ dictionary: [String: Any]) -> String? {
-        guard JSONSerialization.isValidJSONObject(dictionary) else { return nil }
+        guard JSONSerialization.isValidJSONObject(dictionary) else {
+            return nil
+        }
+
         guard let jsonData = try? JSONSerialization.data(
             withJSONObject: dictionary,
             options: [.prettyPrinted, .sortedKeys]
         ) else {
             return nil
         }
+
         return String(data: jsonData, encoding: .utf8)
     }
 
     private static func normalizeConfigJSON(_ input: String) throws -> String {
         var s = input.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        // Если это JSON string (начинается с "), пытаемся декодировать в обычную строку.
         if s.hasPrefix("\""), let data = s.data(using: .utf8) {
             if let decoded = try? JSONDecoder().decode(String.self, from: data) {
                 s = decoded.trimmingCharacters(in: .whitespacesAndNewlines)
             }
         }
 
-        guard let data = s.data(using: .utf8) else { return s }
+        guard let data = s.data(using: .utf8) else {
+            return s
+        }
 
-        // fragmentsAllowed чтобы не падать, если вдруг что-то нестандартное.
         let obj = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
         let cleaned = stripNulls(obj)
 
@@ -291,14 +323,19 @@ public enum ProfileManager {
     }
 
     private static func stripNulls(_ value: Any) -> Any {
-        if value is NSNull { return [:] }
+        if value is NSNull {
+            return [:]
+        }
 
         if let dict = value as? [String: Any] {
             var out: [String: Any] = [:]
             out.reserveCapacity(dict.count)
 
             for (k, v) in dict {
-                if v is NSNull { continue }
+                if v is NSNull {
+                    continue
+                }
+
                 out[k] = stripNulls(v)
             }
 
@@ -310,7 +347,10 @@ public enum ProfileManager {
             out.reserveCapacity(array.count)
 
             for v in array {
-                if v is NSNull { continue }
+                if v is NSNull {
+                    continue
+                }
+
                 out.append(stripNulls(v))
             }
 
@@ -383,10 +423,11 @@ public enum ProfileManager {
                 continue
             }
 
-            guard let rawPort = outbound["server_port"] ?? outbound["serverPort"] ?? outbound["port"],
-            let portInt = intValue(rawPort),
-            portInt > 0,
-            portInt <= 65535
+            guard
+                let rawPort = outbound["server_port"] ?? outbound["serverPort"] ?? outbound["port"],
+                let portInt = intValue(rawPort),
+                portInt > 0,
+                portInt <= 65535
             else {
                 continue
             }
@@ -429,13 +470,16 @@ public enum ProfileManager {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw configCheckError("Некорректный порт: \(port)")
         }
+
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let connection = NWConnection(
                 host: NWEndpoint.Host(host),
                 port: nwPort,
                 using: .tcp
             )
+
             let box = ConnectionCheckBox()
+
             func finishSuccess() {
                 box.finish {
                     connection.cancel()
@@ -449,6 +493,7 @@ public enum ProfileManager {
                     continuation.resume(throwing: configCheckError(message))
                 }
             }
+
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
@@ -467,8 +512,10 @@ public enum ProfileManager {
                     break
                 }
             }
+
             let queue = DispatchQueue(label: "profile.config.check.\(UUID().uuidString)")
             connection.start(queue: queue)
+
             queue.asyncAfter(deadline: .now() + timeout) {
                 finishFailure("Таймаут подключения к \(host):\(port)")
             }
@@ -507,15 +554,20 @@ public enum ProfileManager {
     public nonisolated static func uniqueName(_ baseName: String) async throws -> String {
         let profiles = try await list()
         let existingNames: Set<String> = Set(profiles.map { $0.name })
+
         if !existingNames.contains(baseName) {
             return baseName
         }
+
         var counter = 1
+
         while true {
             let candidate = "\(baseName) (\(counter))"
+
             if !existingNames.contains(candidate) {
                 return candidate
             }
+
             counter += 1
         }
     }
