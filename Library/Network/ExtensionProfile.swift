@@ -141,6 +141,14 @@ public class ExtensionProfile: ObservableObject {
         guard let manager else { return }
 
         manager.isOnDemandEnabled = enabled
+        if !enabled {
+                if let proto = manager.protocolConfiguration as? NETunnelProviderProtocol {
+                    var config = proto.providerConfiguration ?? [:]
+                    if config.removeValue(forKey: "wasOnDemandEnabled") != nil {
+                        proto.providerConfiguration = config
+                    }
+                }
+        }
         await setOnDemandRules(useDefaultRules: useDefaultRules)
         try await manager.saveToPreferences()
     }
@@ -245,6 +253,13 @@ public class ExtensionProfile: ObservableObject {
             manager.isOnDemandEnabled = true
             await setOnDemandRules(useDefaultRules: alwaysOn)
             needsSave = true
+        }
+        if let proto = manager.protocolConfiguration as? NETunnelProviderProtocol {
+            var config = proto.providerConfiguration ?? [:]
+            if config.removeValue(forKey: "wasOnDemandEnabled") != nil {
+                proto.providerConfiguration = config
+                needsSave = true
+            }
         }
 
         #if !os(tvOS)
@@ -388,6 +403,11 @@ public class ExtensionProfile: ObservableObject {
         guard let manager else { return }
 
         if manager.isOnDemandEnabled {
+            if let proto = manager.protocolConfiguration as? NETunnelProviderProtocol {
+                var config = proto.providerConfiguration ?? [:]
+                config["wasOnDemandEnabled"] = true
+                proto.providerConfiguration = config
+            }
             manager.isOnDemandEnabled = false
             try await manager.saveToPreferences()
             try await manager.loadFromPreferences()
