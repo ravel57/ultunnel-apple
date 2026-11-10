@@ -375,6 +375,8 @@ public class CommandClient: ObservableObject {
             }
         }
 
+        func writeOutbounds(_: (any LibboxOutboundGroupItemIteratorProtocol)?) {}
+
         func writeGroups(_ groups: LibboxOutboundGroupIteratorProtocol?) {
             guard let groups else {
                 return

@@ -178,6 +178,7 @@ public class ExtensionEnvironments: ObservableObject {
     @Published public var extensionProfileLoading = true
     @Published public var extensionProfile: ExtensionProfile?
     @Published public var emptyProfiles = false
+    public let profileChecker = ProfileChecker()
     @Published public var pendingImportRemoteProfile: ImportRemoteProfileRequest?
 
     public let profileUpdate = ObjectWillChangePublisher()

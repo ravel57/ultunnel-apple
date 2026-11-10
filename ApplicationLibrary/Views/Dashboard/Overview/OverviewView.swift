@@ -84,7 +84,7 @@ public struct OverviewView: View {
 
     private func shouldShowCard(_ card: DashboardCard) -> Bool {
         switch card {
-        case .status, .connections, .uploadTraffic, .downloadTraffic, .clashMode:
+        case .status, .uploadTraffic, .downloadTraffic, .clashMode:
             return Variant.screenshotMode || profile.status.isConnected
         case .httpProxy:
             return (Variant.screenshotMode || profile.status.isConnectedStrict) && systemProxyAvailable
@@ -98,9 +98,6 @@ public struct OverviewView: View {
         switch card {
         case .status:
             StatusCard()
-                .environmentObject(environments.commandClient)
-        case .connections:
-            ConnectionsCard()
                 .environmentObject(environments.commandClient)
         case .uploadTraffic:
             UploadTrafficCard()

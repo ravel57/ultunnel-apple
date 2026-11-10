@@ -145,16 +145,6 @@ public struct ProfileCard: View {
         HStack {
             DashboardCardHeader(icon: "doc.text.fill", title: "Profile")
 
-            Spacer()
-
-            Button {
-                viewModel.showNewProfile = true
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 16))
-            }
-            .buttonStyle(.plain)
-            .actionButtonStyle()
         }
     }
 

@@ -540,4 +540,86 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
     public func systemCertificates() -> (any LibboxStringIteratorProtocol)? {
         nil
     }
+
+    // MARK: - libbox 1.15 additions (not supported in this client)
+
+    private static func unsupported(_ what: String) -> NSError {
+        NSError(domain: "ExtensionPlatformInterface", code: -1, userInfo: [
+            NSLocalizedDescriptionKey: "\(what) is not supported",
+        ])
+    }
+
+    public func cancelNotification(_ identifier: String?, typeID _: Int32) throws {
+        #if !os(tvOS)
+            guard let identifier else {
+                return
+            }
+            #if os(macOS)
+                if Variant.useSystemExtension {
+                    return
+                }
+            #endif
+            let center = UNUserNotificationCenter.current()
+            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        #endif
+    }
+
+    public func startNeighborMonitor(_: LibboxNeighborUpdateListenerProtocol?) throws {}
+
+    public func closeNeighborMonitor(_: LibboxNeighborUpdateListenerProtocol?) throws {}
+
+    public func registerMyInterface(_: String?) {}
+
+    public func usePlatformShell() -> Bool {
+        false
+    }
+
+    public func checkPlatformShell() throws {
+        throw Self.unsupported("Platform shell")
+    }
+
+    public func openShellSession(_: LibboxPlatformUser?, command _: String?, environ _: (any LibboxStringIteratorProtocol)?, term _: String?, rows _: Int32, cols _: Int32) throws -> any LibboxShellSessionProtocol {
+        throw Self.unsupported("Platform shell")
+    }
+
+    public func lookupUser(_: String?) throws -> LibboxPlatformUser {
+        throw Self.unsupported("lookupUser")
+    }
+
+    public func readSystemSSHHostKey(_ error: NSErrorPointer) -> String {
+        error?.pointee = Self.unsupported("readSystemSSHHostKey")
+        return ""
+    }
+
+    public func lookupSFTPServer(_ error: NSErrorPointer) -> String {
+        error?.pointee = Self.unsupported("lookupSFTPServer")
+        return ""
+    }
+
+    public func tailscaleHostname() -> String {
+        ProcessInfo.processInfo.hostName
+    }
+
+    public func usePlatformBridge() -> Bool {
+        false
+    }
+
+    public func createBridge(_: LibboxBridgeOptions?) throws -> any LibboxBridgeSessionProtocol {
+        throw Self.unsupported("Platform bridge")
+    }
+
+    public func usePlatformAutoRedirect() -> Bool {
+        false
+    }
+
+    public func createAutoRedirect(_: Data?, handler _: (any LibboxAutoRedirectHandlerProtocol)?) throws -> any LibboxAutoRedirectSessionProtocol {
+        throw Self.unsupported("Platform auto redirect")
+    }
+
+    public func connectSSHAgent(_: UnsafeMutablePointer<Int32>?) throws {
+        throw Self.unsupported("SSH agent")
+    }
+
+    public func triggerNativeCrash() throws {}
 }

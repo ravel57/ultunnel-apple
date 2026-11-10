@@ -150,12 +150,8 @@
       },
       "shouldTranslate" : false
     },
-    "%lld Profiles" : {
-
-    },
-    "%lld%%" : {
-
-    },
+    "%lld Profiles" : {},
+    "%lld%%" : {},
     "↑ %@" : {
       "localizations" : {
         "fa" : {
@@ -369,9 +365,7 @@
         }
       }
     },
-    "Access Key" : {
-
-    },
+    "Access Key" : {},
     "Action" : {
       "localizations" : {
         "fa" : {
@@ -2371,15 +2365,9 @@
         }
       }
     },
-    "DNS Servers" : {
-
-    },
-    "DNS servers to use for resolving the destination. If resolution fails, VPN is started." : {
-
-    },
-    "Do not enforce memory limits on sing-box. Will cause OOM on non-jailbroken devices." : {
-
-    },
+    "DNS Servers" : {},
+    "DNS servers to use for resolving the destination. If resolution fails, VPN is started." : {},
+    "Do not enforce memory limits on sing-box. Will cause OOM on non-jailbroken devices." : {},
     "Do not enforce memory limits on ultunnel. Will cause OOM on non-jailbroken iOS and tvOS devices." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3014,9 +3002,7 @@
       },
       "shouldTranslate" : false
     },
-    "Enter your access key" : {
-
-    },
+    "Enter your access key" : {},
     "Error" : {
       "localizations" : {
         "fa" : {
@@ -5993,34 +5979,6 @@
         }
       }
     },
-    "Profile Override" : {
-      "localizations" : {
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بارگذاری دوباره پیکربندی"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Перезагрузка конфигурации"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置重载"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置重載"
-          }
-        }
-      }
-    },
     "Profiles" : {
       "localizations" : {
         "fa" : {
@@ -6186,9 +6144,7 @@
         }
       }
     },
-    "Read from connection: %@" : {
-
-    },
+    "Read from connection: %@" : {},
     "Real-time Speed" : {
       "localizations" : {
         "fa" : {
@@ -6329,9 +6285,7 @@
         }
       }
     },
-    "Remote error: %@" : {
-
-    },
+    "Remote error: %@" : {},
     "Required" : {
       "localizations" : {
         "fa" : {
@@ -7012,9 +6966,7 @@
     "sing-box" : {
       "shouldTranslate" : false
     },
-    "Slice Size" : {
-
-    },
+    "Slice Size" : {},
     "Sort By" : {
       "localizations" : {
         "fa" : {
@@ -7797,9 +7749,7 @@
         }
       }
     },
-    "To import configurations from your iPhone or iPad, make sure ultunnel is the **same version** on both devices and **VPN is disabled**." : {
-
-    },
+    "To import configurations from your iPhone or iPad, make sure ultunnel is the **same version** on both devices and **VPN is disabled**." : {},
     "Traffic" : {
       "localizations" : {
         "fa" : {
@@ -8052,9 +8002,7 @@
         }
       }
     },
-    "Unknown message type %u" : {
-
-    },
+    "Unknown message type %u" : {},
     "Unsaved Changes" : {
       "localizations" : {
         "fa" : {
@@ -8297,9 +8245,7 @@
         }
       }
     },
-    "VPN restore failed" : {
-
-    },
+    "VPN restore failed" : {},
     "VPN will not connect automatically." : {
       "localizations" : {
         "fa" : {
@@ -8496,14 +8442,42 @@
         }
       }
     },
-    "Обновить конфиги" : {
-
-    },
-    "Проверить конфиги" : {
-
-    },
-    "Проверка..." : {
-
+    "Обновить конфиги" : {},
+    "Проверить конфиги" : {},
+    "Проверка..." : {},
+    "Split Routing" : {
+      "localizations" : {
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بارگذاری دوباره پیکربندی"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Раздельная маршрутизация"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置重载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置重載"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split Routing"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

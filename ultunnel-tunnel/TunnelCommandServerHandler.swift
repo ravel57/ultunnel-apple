@@ -21,4 +21,12 @@ final class TunnelCommandServerHandler: NSObject, LibboxCommandServerHandlerProt
             NSLog("libbox: %@", message)
         }
     }
+
+    func connectSSHAgent(_ ret0_: UnsafeMutablePointer<Int32>?) throws {
+        throw NSError(domain: "TunnelCommandServerHandler", code: -1, userInfo: [
+            NSLocalizedDescriptionKey: "SSH agent is not supported",
+        ])
+    }
+
+    func triggerNativeCrash() throws {}
 }

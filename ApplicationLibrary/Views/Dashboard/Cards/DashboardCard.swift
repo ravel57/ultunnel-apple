@@ -3,7 +3,6 @@ import SwiftUI
 
 public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable {
     case status
-    case connections
     case uploadTraffic
     case downloadTraffic
     case httpProxy
@@ -18,8 +17,6 @@ public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable
         switch self {
         case .status:
             return "Status"
-        case .connections:
-            return "Connections"
         case .uploadTraffic:
             return "Upload"
         case .downloadTraffic:
@@ -37,8 +34,6 @@ public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable
         switch self {
         case .status:
             return "info.circle.fill"
-        case .connections:
-            return "link.circle.fill"
         case .uploadTraffic:
             return "arrow.up.circle.fill"
         case .downloadTraffic:
@@ -54,7 +49,7 @@ public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable
 
     public var isHalfWidth: Bool {
         switch self {
-        case .status, .connections, .uploadTraffic, .downloadTraffic:
+        case .status, .uploadTraffic, .downloadTraffic:
             return true
         case .httpProxy, .clashMode, .profile:
             return false
@@ -66,6 +61,6 @@ public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable
     }
 
     public static var defaultOrder: [DashboardCard] {
-        [.uploadTraffic, .downloadTraffic, .status, .connections, .httpProxy, .clashMode, .profile]
+        [.uploadTraffic, .downloadTraffic, .status, .httpProxy, .clashMode, .profile]
     }
 }

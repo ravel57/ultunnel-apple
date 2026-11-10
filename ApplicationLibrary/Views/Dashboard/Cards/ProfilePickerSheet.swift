@@ -35,6 +35,15 @@ struct ProfilePickerSheet: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            ProfileCheckHeader(profileList: profileList)
+            Divider()
+            pickerContent
+        }
+    }
+
+    @ViewBuilder
+    private var pickerContent: some View {
         #if os(iOS)
             if #available(iOS 26, *) {
                 iOSBody
@@ -946,6 +955,13 @@ private struct ProfilePickerRow: View {
 //    #endif
 
     private var profileInfo: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            profileInfoBase
+            ProfileCheckStatusLine(profileID: profile.id)
+        }
+    }
+
+    private var profileInfoBase: some View {
         HStack(spacing: 8) {
             HStack(spacing: 4) {
                 Image(systemName: profile.type.presentationSymbol)
@@ -1300,6 +1316,13 @@ private struct ProfilePickerRow: View {
         }
 
         private var profileInfo: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                profileInfoBase
+                ProfileCheckStatusLine(profileID: profile.id)
+            }
+        }
+
+        private var profileInfoBase: some View {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     Image(systemName: profile.type.presentationSymbol)

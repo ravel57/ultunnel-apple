@@ -51,7 +51,7 @@ public struct ProfileOverrideView: View {
                 }
             }
         }
-        .navigationTitle("Profile Override")
+        .navigationTitle("Split Routing")
         .alert($alert)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

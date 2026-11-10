@@ -205,7 +205,7 @@ public class ExtensionProfile: ObservableObject {
         }
     }
 
-    public func start() async throws {
+    public func start(configOverride: String? = nil) async throws {
         print("🚀 ExtensionProfile.start() called")
         if isMock {
             print("🚀 Mock VPN start")
@@ -264,7 +264,7 @@ public class ExtensionProfile: ObservableObject {
             try await manager.loadFromPreferences()
         }
 
-        let options = try await prepareStartOptions()
+        let options = try await prepareStartOptions(configOverride: configOverride)
         print("🚀 Prepared start options:", options.keys.sorted())
         if let proto = manager.protocolConfiguration as? NETunnelProviderProtocol {
             print("🧩 START providerBundleIdentifier:", proto.providerBundleIdentifier ?? "nil")
@@ -316,23 +316,28 @@ public class ExtensionProfile: ObservableObject {
         }
     }
 
-    private func prepareStartOptions() async throws -> [String: NSObject] {
+    private func prepareStartOptions(configOverride: String? = nil) async throws -> [String: NSObject] {
         var options: [String: NSObject] = [
             "manualStart": NSNumber(value: true)
         ]
 
-        let profileID = await SharedPreferences.selectedProfileID.get()
-        print("🚀 selectedProfileID:", profileID)
+        let configContent: String
+        if let configOverride {
+            configContent = configOverride
+        } else {
+            let profileID = await SharedPreferences.selectedProfileID.get()
+            print("🚀 selectedProfileID:", profileID)
 
-        guard let profile = try await ProfileManager.get(profileID) else {
-            print("❌ Missing selected profile:", profileID)
-            throw NSError(domain: "ExtensionProfile", code: -1, userInfo: [
-                NSLocalizedDescriptionKey: "Missing selected profile"
-            ])
+            guard let profile = try await ProfileManager.get(profileID) else {
+                print("❌ Missing selected profile:", profileID)
+                throw NSError(domain: "ExtensionProfile", code: -1, userInfo: [
+                    NSLocalizedDescriptionKey: "Missing selected profile"
+                ])
+            }
+
+            print("🚀 Selected profile:", profile.name, profile.path)
+            configContent = try await profile.readAsync()
         }
-
-        print("🚀 Selected profile:", profile.name, profile.path)
-        let configContent = try await profile.readAsync()
         print("🚀 Config content length:", configContent.count)
         options["configContent"] = NSString(string: configContent)
 

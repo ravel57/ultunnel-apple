@@ -285,6 +285,13 @@ open class ExtensionProvider: NEPacketTunnelProvider {
             }
         #endif
 
+        options.crashReportSource = "NetworkExtension"
+        #if !os(macOS)
+            let ignoreMemoryLimit = (effectiveOptions["ignoreMemoryLimit"] as? NSNumber)?.boolValue ?? false
+            NSLog("🚇 ignoreMemoryLimit: %@", ignoreMemoryLimit ? "true" : "false")
+            options.oomKillerEnabled = !ignoreMemoryLimit
+        #endif
+
         var setupError: NSError?
         NSLog("🚇 Calling LibboxSetup")
         LibboxSetup(options, &setupError)
@@ -294,25 +301,12 @@ open class ExtensionProvider: NEPacketTunnelProvider {
         }
         NSLog("✅ LibboxSetup completed")
 
-        let stderrPath = URL(fileURLWithPath: tempPath, isDirectory: true)
-            .appendingPathComponent("stderr.log")
+        // LibboxSetup redirects stderr to CrashReport-<crashReportSource>.log in the working path.
+        let stderrPath = URL(fileURLWithPath: workingPath, isDirectory: true)
+            .appendingPathComponent("CrashReport-NetworkExtension.log")
             .path
-
-        var stderrError: NSError?
-        NSLog("🚇 Redirect stderr to: %@", stderrPath)
-        LibboxRedirectStderr(stderrPath, &stderrError)
-        if let stderrError {
-            NSLog("❌ LibboxRedirectStderr failed: %@", stderrError.localizedDescription)
-            throw ExtensionStartupError("(packet-tunnel) redirect stderr error: \(stderrError.localizedDescription)")
-        }
-        NSLog("✅ LibboxRedirectStderr completed")
+        NSLog("🚇 Stderr redirected by LibboxSetup to: %@", stderrPath)
         startStderrTail(URL(fileURLWithPath: stderrPath))
-
-        #if !os(macOS)
-            let ignoreMemoryLimit = (effectiveOptions["ignoreMemoryLimit"] as? NSNumber)?.boolValue ?? false
-            NSLog("🚇 ignoreMemoryLimit: %@", ignoreMemoryLimit ? "true" : "false")
-            LibboxSetMemoryLimit(!ignoreMemoryLimit)
-        #endif
 
         var error: NSError?
         NSLog("🚇 Creating Libbox command server")

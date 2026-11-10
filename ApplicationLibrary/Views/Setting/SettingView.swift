@@ -77,7 +77,7 @@ public struct SettingView: View {
             case .onDemandRules:
                 return String(localized: "On Demand Rules")
             case .profileOverride:
-                return String(localized: "Profile Override")
+                return String(localized: "Split Routing")
             #if os(macOS)
             case .sponsors:
                 return String(localized: "Sponsors")

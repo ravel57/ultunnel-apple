@@ -177,6 +177,9 @@ public enum ProfileManager {
             }
 
             let existing = try await list()
+            // Запоминаем имя выбранного профиля: после пересоздания ID меняются.
+            let previousSelectedID = await SharedPreferences.selectedProfileID.get()
+            let previousSelectedName = existing.first { $0.id == previousSelectedID }?.name
             for p in existing {
                 if !p.path.isEmpty {
                     try? FileManager.default.removeItem(atPath: p.path)
@@ -207,7 +210,8 @@ public enum ProfileManager {
             }
             let profiles = try await list()
 
-            if let firstProfile = profiles.first, let id = firstProfile.id {
+            let restored = previousSelectedName.flatMap { name in profiles.first { $0.name == name } }
+            if let selected = restored ?? profiles.first, let id = selected.id {
                 await SharedPreferences.selectedProfileID.set(id)
                 print("✅ Selected profile ID: \(id)")
             }
