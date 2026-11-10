@@ -963,13 +963,15 @@ private struct ProfilePickerRow: View {
 
     private var profileInfoBase: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                Image(systemName: profile.type.presentationSymbol)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                Text(profile.type.presentationLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            if profile.type != .local {
+                HStack(spacing: 4) {
+                    Image(systemName: profile.type.presentationSymbol)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    Text(profile.type.presentationLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             if profile.type == .remote, let lastUpdated = profile.lastUpdated {
@@ -1048,13 +1050,15 @@ private struct ProfilePickerRow: View {
                         .font(.body)
 
                     HStack(spacing: 8) {
-                        HStack(spacing: 4) {
-                            Image(systemName: profile.type.presentationSymbol)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                            Text(profile.type.presentationLabel)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                        if profile.type != .local {
+                            HStack(spacing: 4) {
+                                Image(systemName: profile.type.presentationSymbol)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                                Text(profile.type.presentationLabel)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
 
                         if profile.type == .remote, let lastUpdated = profile.lastUpdated {
@@ -1324,13 +1328,15 @@ private struct ProfilePickerRow: View {
 
         private var profileInfoBase: some View {
             HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Image(systemName: profile.type.presentationSymbol)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                    Text(profile.type.presentationLabel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                if profile.type != .local {
+                    HStack(spacing: 4) {
+                        Image(systemName: profile.type.presentationSymbol)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                        Text(profile.type.presentationLabel)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 if profile.type == .remote, let lastUpdated = profile.lastUpdated {

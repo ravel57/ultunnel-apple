@@ -25,7 +25,7 @@ public struct StartStopButton: View {
                     #endif
                 }
                 #if os(iOS)
-                    .modifier(IconOnlyOnIOS26LabelStyleModifier())
+                    .labelStyle(.iconOnly)
                     .accessibilityLabel("Start")
                 #else
                     .labelStyle(.iconOnly)
@@ -104,7 +104,7 @@ public struct StartStopButton: View {
             }
             //.labelStyle(.iconOnly)
             #if os(iOS)
-                .modifier(IconOnlyOnIOS26LabelStyleModifier())
+                .labelStyle(.iconOnly)
                 .modifier(PrimaryTintModifier())
                 .accessibilityLabel(profile.status.isConnected ? "Stop" : "Start")
             #else
