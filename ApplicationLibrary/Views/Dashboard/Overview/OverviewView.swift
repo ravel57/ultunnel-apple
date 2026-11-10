@@ -50,7 +50,7 @@ public struct OverviewView: View {
         let groupedCards = groupCards(visibleCards)
 
         VStack(spacing: 16) {
-            ForEach(Array(groupedCards.enumerated()), id: \.offset) { _, group in
+            ForEach(groupedCards, id: \.first?.id) { group in
                 if group.count == 2 {
                     HStack(spacing: 16) {
                         cardView(for: group[0])
