@@ -609,13 +609,7 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
         throw Self.unsupported("Platform bridge")
     }
 
-    public func usePlatformAutoRedirect() -> Bool {
-        false
-    }
 
-    public func createAutoRedirect(_: Data?, handler _: (any LibboxAutoRedirectHandlerProtocol)?) throws -> any LibboxAutoRedirectSessionProtocol {
-        throw Self.unsupported("Platform auto redirect")
-    }
 
     public func connectSSHAgent(_: UnsafeMutablePointer<Int32>?) throws {
         throw Self.unsupported("SSH agent")

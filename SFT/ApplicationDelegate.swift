@@ -30,7 +30,8 @@ class ApplicationDelegate: NSObject, UIApplicationDelegate {
         options.commandServerSecret = secret
         var error: NSError?
         LibboxSetup(options, &error)
-        LibboxSetLocale(Locale.current.identifier)
+        var localeError: NSError?
+        LibboxSetLocale(Locale.current.identifier, &localeError)
         setup()
         return true
     }
