@@ -46,11 +46,16 @@ extension SharedPreferences {
         else {
             return nil
         }
+        return try decodePreferenceValue(item.data, as: T.self)
+    }
+
+    private nonisolated static func decodePreferenceValue<T: Codable>(_ data: Data, as _: T.Type) throws -> T? {
         if T.self == String.self {
-            return String(data: item.data, encoding: .utf8) as? T
-        } else {
-            return try BinaryDecoder().decode(from: item.data)
+            return String(data: data, encoding: .utf8) as? T
         }
+        // write() encodes Optional<T>, including its presence marker. Transactions
+        // must use the same codec as Preference.get(), not decode a bare T.
+        return try BinaryDecoder().decode(T?.self, from: data)
     }
 
     private nonisolated static func write(_ name: String, _ value: (some Codable)?) async throws {
@@ -113,3 +118,25 @@ private class Item: Record, Identifiable {
         container[Columns.data] = data
     }
 }
+
+#if os(iOS)
+extension SharedPreferences {
+    // One shared-DB transaction prevents a late recovery result overwriting a manual action.
+    nonisolated static func setRecoveredProfile(_ id: Int64, replacing expected: Int64,
+        manualToken: String, requireEnabled: Bool = true, allowed: @escaping () -> Bool) async throws -> Bool {
+        try await Database.sharedWriter.write { db in
+            guard allowed() else { return false }
+            let selected = try Item.fetchOne(db, id: selectedProfileID.name)
+                .flatMap { try decodePreferenceValue($0.data, as: Int64.self) } ?? -1
+            let token = try Item.fetchOne(db, id: autoRecoveryManualToken.name)
+                .flatMap { try decodePreferenceValue($0.data, as: String.self) } ?? ""
+            let enabled = try Item.fetchOne(db, id: autoRecoveryEnabled.name)
+                .flatMap { try decodePreferenceValue($0.data, as: Bool.self) } ?? true
+            guard selected == expected, token == manualToken, (!requireEnabled || enabled),
+                  try Profile.fetchOne(db, id: id) != nil else { return false }
+            try Item(name: selectedProfileID.name, data: BinaryEncoder().encode(Optional(id))).save(db)
+            return true
+        }
+    }
+}
+#endif

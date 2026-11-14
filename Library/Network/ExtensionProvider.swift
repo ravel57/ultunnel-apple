@@ -2,6 +2,9 @@ import Foundation
 import Libbox
 import NetworkExtension
 import os.log
+#if os(iOS)
+    import Network
+#endif
 
 #if os(iOS)
     import WidgetKit
@@ -18,6 +21,43 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     private lazy var platformInterface = ExtensionPlatformInterface(self)
     public var tunnelOptions: [String: NSObject]?
     private var startOptionsURL: URL?
+    #if os(iOS)
+        private let recoveryRuntimeLock = NSLock()
+        private var tunnelStopping = false
+        private lazy var connectionRecovery = IOSConnectionRecovery(self)
+
+        func updateRecoveryNetwork(_ path: Network.NWPath) {
+            connectionRecovery.networkChanged(path)
+        }
+
+        func installRecoveryRuntime(_ content: String, allowed: () -> Bool) throws {
+            try recoveryRuntimeLock.withLock {
+                guard !tunnelStopping, allowed(), let commandServer else { throw CancellationError() }
+                try commandServer.startOrReloadService(content, options: LibboxOverrideOptions())
+            }
+        }
+
+        func commitRecoveryProfile(_ id: Int64, previousID: Int64, rawContent: String,
+            manualToken: String, allowed: @escaping () -> Bool) async throws -> Bool {
+            guard try await SharedPreferences.setRecoveredProfile(id, replacing: previousID,
+                manualToken: manualToken, allowed: allowed) else { return false }
+            do {
+                try recoveryRuntimeLock.withLock {
+                    guard !tunnelStopping, allowed(), var options = tunnelOptions else { throw CancellationError() }
+                    options["profileID"] = NSNumber(value: id)
+                    options["configContent"] = NSString(string: rawContent)
+                    try persistStartOptions(options)
+                    applyStartOptions(options)
+                }
+                return true
+            } catch {
+                _ = try? await SharedPreferences.setRecoveredProfile(previousID, replacing: id,
+                    manualToken: manualToken, requireEnabled: false, allowed: { true })
+                throw error
+            }
+        }
+    #endif
+
 
     public struct OverridePreferences {
         public var includeAllNetworks: Bool = false
@@ -152,6 +192,10 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     }
 
     override open func startTunnel(options startOptions: [String: NSObject]?) async throws {
+        #if os(iOS)
+            recoveryRuntimeLock.withLock { tunnelStopping = false }
+        #endif
+
         appendSharedLog("🚇 ExtensionProvider.startTunnel entered")
         NSLog("🚇 ExtensionProvider.startTunnel entered")
         NSLog("🚇 FilePath.groupName: %@", FilePath.groupName)
@@ -372,6 +416,11 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     }
 
     func writeMessage(_ message: String) {
+        #if os(iOS)
+            if message.hasPrefix("(auto-recovery)") {
+                NSLog("%@", message)
+            }
+        #endif
         if let commandServer {
             commandServer.writeMessage(2, message: message)
         }
@@ -398,23 +447,57 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     private func startService() async throws {
         NSLog("🚇 startService called")
 
-        guard let configContent = tunnelOptions?["configContent"] as? String else {
+        guard let originalConfigContent = tunnelOptions?["configContent"] as? String else {
             NSLog("❌ startService missing configContent")
             throw ExtensionStartupError("(packet-tunnel) error: missing configContent in tunnel options")
         }
 
+        let configContent = await ServerSplitRoutingService.apply(to: originalConfigContent)
         NSLog("🚇 configContent length: %d", configContent.count)
 
         let options = LibboxOverrideOptions()
+        var runtimeContent = configContent
+        #if os(iOS)
+            connectionRecovery.stop()
+            let savedEnabled = await SharedPreferences.autoRecoveryEnabled.get()
+            let savedProfileID = await SharedPreferences.selectedProfileID.get()
+            let savedManualToken = await SharedPreferences.autoRecoveryManualToken.get()
+            let checkMode = (tunnelOptions?["configCheckMode"] as? NSNumber)?.boolValue ?? false
+            let enabled = (tunnelOptions?["autoRecoveryEnabled"] as? NSNumber)?.boolValue ?? savedEnabled
+            let profileID = (tunnelOptions?["profileID"] as? NSNumber)?.int64Value ?? savedProfileID
+            let manualToken = tunnelOptions?["autoRecoveryManualToken"] as? String ?? savedManualToken
+            writeMessage("(auto-recovery) configuration: enabled=\(enabled) checkMode=\(checkMode) profile=\(profileID)")
+            var recoveryPort: Int32?
+            if enabled, !checkMode, profileID >= 0 {
+                do {
+                    let prepared = try IOSRecoveryConfig.prepare(configContent)
+                    runtimeContent = prepared.content
+                    recoveryPort = prepared.port
+                } catch { writeMessage("(auto-recovery) unavailable for profile: \(error.localizedDescription)") }
+            }
+        #endif
 
         do {
             NSLog("🚇 commandServer.startOrReloadService")
-            try commandServer!.startOrReloadService(configContent, options: options)
+            #if os(iOS)
+                try recoveryRuntimeLock.withLock {
+                    guard !tunnelStopping else { throw CancellationError() }
+                    try commandServer!.startOrReloadService(runtimeContent, options: options)
+                }
+                if let recoveryPort {
+                    connectionRecovery.start(profileID: profileID, raw: configContent,
+                        content: runtimeContent, port: recoveryPort, manualToken: manualToken)
+                }
+            #else
+                try commandServer!.startOrReloadService(runtimeContent, options: options)
+            #endif
             NSLog("✅ commandServer.startOrReloadService completed")
         } catch {
             NSLog("❌ startOrReloadService failed: %@", error.localizedDescription)
             throw ExtensionStartupError("(packet-tunnel) error: start service: \(error.localizedDescription)")
         }
+
+        await splitRoutingCollector.start()
 
         #if os(macOS)
             if !Variant.useSystemExtension, commandServer!.needWIFIState() {
@@ -436,9 +519,22 @@ open class ExtensionProvider: NEPacketTunnelProvider {
         }
     #endif
 
+    private lazy var splitRoutingCollector = ServerSplitRoutingCollector()
+
     func stopService() {
+        splitRoutingCollector.stop()
+        #if os(iOS)
+            connectionRecovery.stop()
+        #endif
         do {
-            try commandServer?.closeService()
+            #if os(iOS)
+                try recoveryRuntimeLock.withLock {
+                    tunnelStopping = true
+                    try commandServer?.closeService()
+                }
+            #else
+                try commandServer?.closeService()
+            #endif
         } catch {
             writeMessage("(packet-tunnel) stop service: \(error.localizedDescription)")
         }
@@ -447,6 +543,10 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     }
 
     func reloadService() async throws {
+        #if os(iOS)
+            connectionRecovery.stop()
+        #endif
+
         writeMessage("(packet-tunnel) reloading service")
         reasserting = true
         defer {
@@ -495,6 +595,10 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     }
 
     override open func handleAppMessage(_ messageData: Data) async -> Data? {
+        #if os(iOS)
+            connectionRecovery.stop()
+        #endif
+
         do {
             let options = try ExtensionStartOptions.decode(messageData)
             applyStartOptions(options)
@@ -507,12 +611,18 @@ open class ExtensionProvider: NEPacketTunnelProvider {
     }
 
     override open func sleep() async {
+        #if os(iOS)
+            await connectionRecovery.pause()
+        #endif
         if let commandServer {
             commandServer.pause()
         }
     }
 
     override open func wake() {
+        #if os(iOS)
+            connectionRecovery.wake()
+        #endif
         if let commandServer {
             commandServer.wake()
         }

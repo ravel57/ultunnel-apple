@@ -340,6 +340,12 @@ public class CommandClient: ObservableObject {
             var newLogs: [LogEntry] = []
             while messageList.hasNext() {
                 let logEntry = messageList.next()!
+                #if os(iOS) && DEBUG
+                    // The extension runs in another process; relay only recovery diagnostics.
+                    if logEntry.message.contains("(auto-recovery)") {
+                        print(logEntry.message)
+                    }
+                #endif
                 newLogs.append(LogEntry(level: Int(logEntry.level), message: logEntry.message))
             }
 

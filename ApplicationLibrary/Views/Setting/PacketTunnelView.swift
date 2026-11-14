@@ -10,6 +10,9 @@ struct PacketTunnelView: View {
         @State private var ignoreMemoryLimit = false
     #endif
 
+    #if os(iOS)
+        @State private var autoRecoveryEnabled = true
+    #endif
     @State private var includeAllNetworks = false
     @State private var excludeAPNs = false
     @State private var excludeCellularServices = false
@@ -27,6 +30,16 @@ struct PacketTunnelView: View {
                 }
             } else {
                 FormView {
+                    #if os(iOS)
+                        FormToggle("Automatic Connection Recovery", """
+                        Recent received data confirms connectivity. Without traffic, check HTTPS and find a working profile. Never enables Wi-Fi or mobile data. Switching interrupts existing connections.
+                        """, $autoRecoveryEnabled) { newValue in
+                            await SharedPreferences.markManualRecoveryAction()
+                            await SharedPreferences.autoRecoveryEnabled.set(newValue)
+                            await restartService()
+                        }
+                    #endif
+
                     #if !os(macOS)
                         FormToggle("Ignore Memory Limit", """
                         Do not enforce memory limits on sing-box. Will cause OOM on non-jailbroken devices.
@@ -121,6 +134,10 @@ struct PacketTunnelView: View {
 
     @MainActor
     private func loadSettings() async {
+        #if os(iOS)
+            autoRecoveryEnabled = await SharedPreferences.autoRecoveryEnabled.get()
+        #endif
+
         #if !os(macOS)
             ignoreMemoryLimit = await SharedPreferences.ignoreMemoryLimit.get()
         #endif

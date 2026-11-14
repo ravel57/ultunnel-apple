@@ -115,6 +115,9 @@ import SwiftUI
                     return
                 }
                 environments.connect()
+                #if os(iOS)
+                    Task { await coordinator.updateSelectedProfile() }
+                #endif
             }.onChangeCompat(of: profile.status) { status in
                 guard status.isConnected else {
                     return
@@ -132,6 +135,11 @@ import SwiftUI
                     }
                 }
             }
+        #if os(iOS)
+            .onReceive(environments.commandClient.statusPublisher.throttle(for: .seconds(30), scheduler: RunLoop.main, latest: true)) { _ in
+                Task { await coordinator.updateSelectedProfile() }
+            }
+        #endif
         #if os(tvOS)
             .onReceive(environments.commandClient.$groups) { _ in
                 Task { @MainActor in

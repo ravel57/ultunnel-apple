@@ -17,7 +17,7 @@ public extension EnvironmentValues {
 #if os(macOS)
 public enum SettingsPage: Hashable {
     case app
-    case core, packetTunnel, onDemandRules, profileOverride, sponsors
+    case core, packetTunnel, onDemandRules, serverSplitRouting, sponsors
 }
 #endif
 
@@ -37,7 +37,7 @@ public struct SettingView: View {
         case core
         case packetTunnel
         case onDemandRules
-        case profileOverride
+        case serverSplitRouting
 
         #if os(macOS)
         case sponsors
@@ -54,8 +54,8 @@ public struct SettingView: View {
                 return .packetTunnel
             case .onDemandRules:
                 return .onDemandRules
-            case .profileOverride:
-                return .profileOverride
+            case .serverSplitRouting:
+                return .serverSplitRouting
             case .sponsors:
                 return .sponsors
             }
@@ -76,8 +76,8 @@ public struct SettingView: View {
                 return String(localized: "Packet Tunnel")
             case .onDemandRules:
                 return String(localized: "On Demand Rules")
-            case .profileOverride:
-                return String(localized: "Split Routing")
+            case .serverSplitRouting:
+                return String(localized: "Server Split Routing")
             #if os(macOS)
             case .sponsors:
                 return String(localized: "Sponsors")
@@ -95,8 +95,8 @@ public struct SettingView: View {
                 return "aspectratio.fill"
             case .onDemandRules:
                 return "filemenu.and.selection"
-            case .profileOverride:
-                return "square.dashed.inset.filled"
+            case .serverSplitRouting:
+                return "arrow.triangle.branch"
             #if os(macOS)
             case .sponsors:
                 return "heart.fill"
@@ -116,8 +116,8 @@ public struct SettingView: View {
                     PacketTunnelView()
                 case .onDemandRules:
                     OnDemandRulesView()
-                case .profileOverride:
-                    ProfileOverrideView()
+                case .serverSplitRouting:
+                    ServerSplitRoutingView()
                 #if os(macOS)
                 case .sponsors:
                     SponsorsView()
@@ -159,8 +159,8 @@ public struct SettingView: View {
                 PacketTunnelView()
             case .onDemandRules:
                 OnDemandRulesView()
-            case .profileOverride:
-                ProfileOverrideView()
+            case .serverSplitRouting:
+                ServerSplitRoutingView()
             case .sponsors:
                 SponsorsView()
             }
@@ -203,9 +203,9 @@ public struct SettingView: View {
             #endif
 
             #if os(macOS)
-            let tabs: [Tabs] = [.core, .packetTunnel, .onDemandRules, .profileOverride, .sponsors]
+            let tabs: [Tabs] = [.core, .packetTunnel, .onDemandRules, .serverSplitRouting, .sponsors]
             #else
-            let tabs: [Tabs] = [.core, .packetTunnel, .onDemandRules, .profileOverride]
+            let tabs: [Tabs] = [.core, .packetTunnel, .onDemandRules, .serverSplitRouting]
             #endif
 
             ForEach(tabs) { it in

@@ -17,7 +17,7 @@ public struct ConnectionListView: View {
             if viewModel.isLoading {
                 Text("Loading...")
             } else {
-                if viewModel.connections.isEmpty {
+                if viewModel.connections.isEmpty || viewModel.filteredConnections.isEmpty {
                     Text("Empty connections")
                 } else {
                     ScrollView {
@@ -36,6 +36,7 @@ public struct ConnectionListView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 ConnectionMenuButton(
                     connectionStateFilter: $viewModel.connectionStateFilter,
+                    routeFilter: $viewModel.routeFilter,
                     connectionSort: $viewModel.connectionSort,
                     closeAllConnections: viewModel.closeAllConnections
                 )
@@ -52,6 +53,7 @@ public struct ConnectionListView: View {
                 }
                 ConnectionMenuView(
                     connectionStateFilter: $viewModel.connectionStateFilter,
+                    routeFilter: $viewModel.routeFilter,
                     connectionSort: $viewModel.connectionSort,
                     closeAllConnections: viewModel.closeAllConnections
                 )
@@ -90,6 +92,7 @@ public struct ConnectionListView: View {
 #if os(iOS)
     private struct ConnectionMenuButton: UIViewRepresentable {
         @Binding var connectionStateFilter: ConnectionStateFilter
+        @Binding var routeFilter: ConnectionRouteFilter
         @Binding var connectionSort: ConnectionSort
         let closeAllConnections: () -> Void
         @Environment(\.colorScheme) private var colorScheme
@@ -100,6 +103,7 @@ public struct ConnectionListView: View {
 
         class Coordinator {
             var lastStateFilter: ConnectionStateFilter?
+            var lastRouteFilter: ConnectionRouteFilter?
             var lastSort: ConnectionSort?
             var lastColorScheme: ColorScheme?
         }
@@ -118,6 +122,7 @@ public struct ConnectionListView: View {
 
             let coordinator = context.coordinator
             coordinator.lastStateFilter = connectionStateFilter
+            coordinator.lastRouteFilter = routeFilter
             coordinator.lastSort = connectionSort
             coordinator.lastColorScheme = colorScheme
             return button
@@ -126,10 +131,12 @@ public struct ConnectionListView: View {
         func updateUIView(_ uiView: UIButton, context: Context) {
             let coordinator = context.coordinator
             let needsMenuUpdate = coordinator.lastStateFilter != connectionStateFilter ||
+                coordinator.lastRouteFilter != routeFilter ||
                 coordinator.lastSort != connectionSort
 
             if needsMenuUpdate {
                 coordinator.lastStateFilter = connectionStateFilter
+                coordinator.lastRouteFilter = routeFilter
                 coordinator.lastSort = connectionSort
                 uiView.menu = createMenu()
             }
@@ -158,6 +165,21 @@ public struct ConnectionListView: View {
                 children: stateActions
             )
 
+            let routeActions = ConnectionRouteFilter.allCases.map { route in
+                UIAction(
+                    title: route.name,
+                    state: routeFilter == route ? .on : .off
+                ) { _ in
+                    routeFilter = route
+                }
+            }
+
+            let routeMenu = UIMenu(
+                title: NSLocalizedString("Route", comment: ""),
+                options: .singleSelection,
+                children: routeActions
+            )
+
             let sortActions = ConnectionSort.allCases.map { sort in
                 UIAction(
                     title: sort.name,
@@ -181,13 +203,14 @@ public struct ConnectionListView: View {
                 closeAllConnections()
             }
 
-            return UIMenu(children: [stateMenu, sortMenu, closeAction])
+            return UIMenu(children: [stateMenu, routeMenu, sortMenu, closeAction])
         }
     }
 
 #elseif os(macOS)
     private struct ConnectionMenuView: View {
         @Binding var connectionStateFilter: ConnectionStateFilter
+        @Binding var routeFilter: ConnectionRouteFilter
         @Binding var connectionSort: ConnectionSort
         let closeAllConnections: () -> Void
 
@@ -196,6 +219,12 @@ public struct ConnectionListView: View {
                 Picker("State", selection: $connectionStateFilter) {
                     ForEach(ConnectionStateFilter.allCases) { state in
                         Text(state.name)
+                    }
+                }
+
+                Picker("Route", selection: $routeFilter) {
+                    ForEach(ConnectionRouteFilter.allCases) { route in
+                        Text(route.name)
                     }
                 }
 

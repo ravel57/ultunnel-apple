@@ -1,6 +1,236 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Route" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Направление"
+          }
+        }
+      }
+    },
+    "Domain Routing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Маршрутизация доменов"
+          }
+        }
+      }
+    },
+    "Auto" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По умолч."
+          }
+        }
+      }
+    },
+    "VPN" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VPN"
+          }
+        }
+      }
+    },
+    "Bypass" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мимо"
+          }
+        }
+      }
+    },
+    "Block" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блок"
+          }
+        }
+      }
+    },
+    "Search domains" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск доменов"
+          }
+        }
+      }
+    },
+    "Load More" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузить ещё"
+          }
+        }
+      }
+    },
+    "%lld hits" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld обращ."
+          }
+        }
+      }
+    },
+    "No domains yet. Turn on statistics sending and browse for a while." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока нет доменов. Включите отправку статистики и походите по сайтам."
+          }
+        }
+      }
+    },
+    "Open Domain List" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть список доменов"
+          }
+        }
+      }
+    },
+    "Statistics Sending Interval" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Интервал отправки статистики"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld мин"
+          }
+        }
+      }
+    },
+    "%lld h" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ч"
+          }
+        }
+      }
+    },
+    "Server Split Routing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Раздельная маршрутизация с сервера"
+          }
+        }
+      }
+    },
+    "Enable Split Routing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включить раздельную маршрутизацию"
+          }
+        }
+      }
+    },
+    "Routing rules (direct, VPN or block) are loaded from the server and applied the next time the VPN starts." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Правила (напрямую, через VPN или блокировка) загружаются с сервера и применяются при следующем запуске VPN."
+          }
+        }
+      }
+    },
+    "Send Usage Statistics" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлять статистику использования"
+          }
+        }
+      }
+    },
+    "Send the domain names you visit to the server so you can manage routing for them. Applies while the app is open." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлять на сервер имена посещённых доменов, чтобы управлять их маршрутизацией. Работает, пока приложение открыто."
+          }
+        }
+      }
+    },
+    "Use Only My Domains" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать только мои домены"
+          }
+        }
+      }
+    },
+    "Use only your own rules. By default, rules that other subscribers have set are included as well." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать только ваши правила. По умолчанию учитываются и правила, которые задали другие подписчики."
+          }
+        }
+      }
+    },
+    "Automatic Connection Recovery" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автовосстановление соединения"
+          }
+        }
+      }
+    },
+    "Recent received data confirms connectivity. Without traffic, check HTTPS and find a working profile. Never enables Wi-Fi or mobile data. Switching interrupts existing connections." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Получение новых данных подтверждает работу. При отсутствии обмена проверяется HTTPS и ищется рабочий профиль. Wi-Fi и мобильные данные не включаются. Переключение прерывает текущие соединения."
+          }
+        }
+      }
+    },
     "" : {
       "localizations" : {
         "fa" : {
@@ -150,8 +380,12 @@
       },
       "shouldTranslate" : false
     },
-    "%lld Profiles" : {},
-    "%lld%%" : {},
+    "%lld Profiles" : {
+
+    },
+    "%lld%%" : {
+
+    },
     "↑ %@" : {
       "localizations" : {
         "fa" : {
@@ -365,7 +599,9 @@
         }
       }
     },
-    "Access Key" : {},
+    "Access Key" : {
+
+    },
     "Action" : {
       "localizations" : {
         "fa" : {
@@ -2365,9 +2601,15 @@
         }
       }
     },
-    "DNS Servers" : {},
-    "DNS servers to use for resolving the destination. If resolution fails, VPN is started." : {},
-    "Do not enforce memory limits on sing-box. Will cause OOM on non-jailbroken devices." : {},
+    "DNS Servers" : {
+
+    },
+    "DNS servers to use for resolving the destination. If resolution fails, VPN is started." : {
+
+    },
+    "Do not enforce memory limits on sing-box. Will cause OOM on non-jailbroken devices." : {
+
+    },
     "Do not enforce memory limits on ultunnel. Will cause OOM on non-jailbroken iOS and tvOS devices." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3002,7 +3244,9 @@
       },
       "shouldTranslate" : false
     },
-    "Enter your access key" : {},
+    "Enter your access key" : {
+
+    },
     "Error" : {
       "localizations" : {
         "fa" : {
@@ -6144,7 +6388,9 @@
         }
       }
     },
-    "Read from connection: %@" : {},
+    "Read from connection: %@" : {
+
+    },
     "Real-time Speed" : {
       "localizations" : {
         "fa" : {
@@ -6285,7 +6531,9 @@
         }
       }
     },
-    "Remote error: %@" : {},
+    "Remote error: %@" : {
+
+    },
     "Required" : {
       "localizations" : {
         "fa" : {
@@ -6966,7 +7214,9 @@
     "sing-box" : {
       "shouldTranslate" : false
     },
-    "Slice Size" : {},
+    "Slice Size" : {
+
+    },
     "Sort By" : {
       "localizations" : {
         "fa" : {
@@ -7048,6 +7298,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "源代碼"
+          }
+        }
+      }
+    },
+    "Split Routing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split Routing"
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بارگذاری دوباره پیکربندی"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Раздельная маршрутизация"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置重载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置重載"
           }
         }
       }
@@ -7749,7 +8033,9 @@
         }
       }
     },
-    "To import configurations from your iPhone or iPad, make sure ultunnel is the **same version** on both devices and **VPN is disabled**." : {},
+    "To import configurations from your iPhone or iPad, make sure ultunnel is the **same version** on both devices and **VPN is disabled**." : {
+
+    },
     "Traffic" : {
       "localizations" : {
         "fa" : {
@@ -8002,7 +8288,9 @@
         }
       }
     },
-    "Unknown message type %u" : {},
+    "Unknown message type %u" : {
+
+    },
     "Unsaved Changes" : {
       "localizations" : {
         "fa" : {
@@ -8245,7 +8533,6 @@
         }
       }
     },
-    "VPN restore failed" : {},
     "VPN will not connect automatically." : {
       "localizations" : {
         "fa" : {
@@ -8442,39 +8729,24 @@
         }
       }
     },
-    "Обновить конфиги" : {},
-    "Проверить конфиги" : {},
-    "Проверка..." : {},
-    "Split Routing" : {
+    "Обновить конфиги" : {
+
+    },
+    "Проверить" : {
+
+    },
+    "Проверка..." : {
+
+    },
+    "Проверяется" : {
+
+    },
+    "Работают: %lld из %lld" : {
       "localizations" : {
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بارگذاری دوباره پیکربندی"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Раздельная маршрутизация"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置重载"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置重載"
-          }
-        },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Split Routing"
+            "state" : "new",
+            "value" : "Работают: %1$lld из %2$lld"
           }
         }
       }

@@ -2,6 +2,45 @@ import Libbox
 import Library
 import SwiftUI
 
+/// Фильтр по направлению соединения: через VPN, мимо или заблокировано.
+public enum ConnectionRouteFilter: Int, CaseIterable, Identifiable {
+    public var id: Self { self }
+
+    case all
+    case proxy
+    case direct
+    case block
+
+    public var name: String {
+        switch self {
+        case .all: return NSLocalizedString("All", comment: "")
+        case .proxy: return NSLocalizedString("VPN", comment: "")
+        case .direct: return NSLocalizedString("Bypass", comment: "")
+        case .block: return NSLocalizedString("Block", comment: "")
+        }
+    }
+
+    func matches(_ connection: Connection) -> Bool {
+        switch self {
+        case .all: return true
+        case .proxy: return connection.route == .proxy
+        case .direct: return connection.route == .direct
+        case .block: return connection.route == .block
+        }
+    }
+}
+
+extension Connection {
+    enum Route { case proxy, direct, block }
+
+    var route: Route {
+        if outboundType == "block" || outbound == "block" || rule.contains("reject") {
+            return .block
+        }
+        return outboundType == "direct" ? .direct : .proxy
+    }
+}
+
 @MainActor
 public class ConnectionListViewModel: BaseViewModel {
     @Published public var connections: [Connection] = [] {
@@ -11,6 +50,12 @@ public class ConnectionListViewModel: BaseViewModel {
     }
 
     @Published public var searchText = "" {
+        didSet {
+            updateFilteredConnections()
+        }
+    }
+
+    @Published public var routeFilter: ConnectionRouteFilter = .all {
         didSet {
             updateFilteredConnections()
         }
@@ -95,11 +140,14 @@ public class ConnectionListViewModel: BaseViewModel {
     }
 
     private func updateFilteredConnections() {
-        if searchText.isEmpty {
-            filteredConnections = connections
-        } else {
-            filteredConnections = connections.filter { $0.performSearch(searchText) }
+        var result = connections
+        if routeFilter != .all {
+            result = result.filter { routeFilter.matches($0) }
         }
+        if !searchText.isEmpty {
+            result = result.filter { $0.performSearch(searchText) }
+        }
+        filteredConnections = result
     }
 
     public func setConnections(_ goConnections: [LibboxConnection]?) {

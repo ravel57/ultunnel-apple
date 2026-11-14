@@ -3,6 +3,42 @@ import GRDB
 import Network
 
 public enum ProfileManager {
+    public nonisolated static func normalizedMobileConfig(_ config: [String: Any]) -> [String: Any] {
+        var result = config
+        result["outbounds"] = (config["outbounds"] as? [[String: Any]] ?? []).map { outbound in
+            var outbound = outbound
+            if var transport = outbound["transport"] as? [String: Any] {
+                if transport["type"] as? String == "grpc", transport["service_name"] == nil,
+                   transport["path"] != nil || transport["mode"] != nil { transport["type"] = "xhttp" }
+                if transport["type"] as? String != "xhttp" { transport.removeValue(forKey: "mode") }
+                outbound["transport"] = transport
+            }
+            return outbound
+        }
+        return result
+    }
+
+    public nonisolated static func mobileProtocolName(_ config: [String: Any]) -> String {
+        let nodes = (config["endpoints"] as? [[String: Any]] ?? []) + (config["outbounds"] as? [[String: Any]] ?? [])
+        let final = (config["route"] as? [String: Any])?["final"] as? String
+        guard let primary = nodes.first(where: { $0["tag"] as? String == "proxy" })
+            ?? nodes.first(where: { final != nil && $0["tag"] as? String == final })
+            ?? nodes.first(where: { !["direct", "block", "dns"].contains($0["type"] as? String ?? "") }) else { return "unknown" }
+        let type = primary["type"] as? String ?? "unknown"
+        let keys = ["jc", "jmin", "jmax", "s1", "s2", "s3", "s4", "h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4", "i5",
+                    "header_protection_key", "content_padding_addition", "rekey_after_time", "rekey_timeout", "reject_after_time",
+                    "keepalive_timeout", "max_handshake_attempts", "random_trailers", "disable_cookies"]
+        if type == "wireguard", keys.contains(where: { key in
+            guard let value = primary[key], !(value is NSNull) else { return false }
+            if let number = value as? NSNumber { return number.doubleValue != 0 }
+            if let text = value as? String { return !text.isEmpty }
+            return false
+        }) { return "amnezia_wg" }
+        if type == "shadowsocks", let detour = primary["detour"] as? String,
+           nodes.contains(where: { $0["tag"] as? String == detour && $0["type"] as? String == "shadowtls" }) { return "shadowtls" }
+        return type
+    }
+
 
     public nonisolated static func create(_ profile: Profile) async throws {
         profile.order = try await nextOrder()
@@ -158,6 +194,8 @@ public enum ProfileManager {
                 return
             }
 
+            await ServerSplitRoutingService.refresh(accessKey: trimmedAccessKey)
+
             #if os(tvOS)
                 let platform = "ios"
             #else
@@ -263,10 +301,10 @@ public enum ProfileManager {
                     continue
                 }
 
-                let outbounds = dict["outbounds"] as? [[String: Any]]
-                let outboundType = outbounds?.first?["type"] as? String ?? "null"
+                let normalized = normalizedMobileConfig(dict)
+                let outboundType = mobileProtocolName(normalized)
 
-                let cleanedAny = stripNulls(dict)
+                let cleanedAny = stripNulls(normalized)
                 guard let cleanedDict = cleanedAny as? [String: Any] else {
                     continue
                 }
@@ -315,7 +353,7 @@ public enum ProfileManager {
         }
 
         let obj = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
-        let cleaned = stripNulls(obj)
+        let cleaned = stripNulls((obj as? [String: Any]).map { normalizedMobileConfig($0) as Any } ?? obj)
 
         if JSONSerialization.isValidJSONObject(cleaned),
            let outData = try? JSONSerialization.data(withJSONObject: cleaned, options: [.prettyPrinted, .sortedKeys]),

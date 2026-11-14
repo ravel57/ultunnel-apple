@@ -1,4 +1,5 @@
 import Foundation
+import Library
 
 struct ConfigWithServerName: Decodable {
     let server: String
@@ -17,16 +18,9 @@ struct ConfigFileFromServer {
 extension ConfigWithServerName {
 
     static func firstOutboundType(from rawJson: String) -> String {
-        guard
-            let data = rawJson.data(using: .utf8),
-            let obj = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
-            let outbounds = obj["outbounds"] as? [[String: Any]],
-            let first = outbounds.first,
-            let type = first["type"] as? String
-        else {
-            return "null"
-        }
-        return type
+        guard let data = rawJson.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return "unknown" }
+        return ProfileManager.mobileProtocolName(object)
     }
 
     /// Если где-то случайно сделали двойное JSON-кодирование и получили "\"{...}\"",

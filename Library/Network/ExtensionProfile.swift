@@ -279,6 +279,9 @@ public class ExtensionProfile: ObservableObject {
             try await manager.loadFromPreferences()
         }
 
+        #if os(iOS)
+            await SharedPreferences.markManualRecoveryAction()
+        #endif
         let options = try await prepareStartOptions(configOverride: configOverride)
         print("🚀 Prepared start options:", options.keys.sorted())
         if let proto = manager.protocolConfiguration as? NETunnelProviderProtocol {
@@ -303,6 +306,10 @@ public class ExtensionProfile: ObservableObject {
 
     public func reloadService() async throws {
         if isMock { return }
+
+        #if os(iOS)
+            await SharedPreferences.markManualRecoveryAction()
+        #endif
 
         let options = try await prepareStartOptions()
         let data = try ExtensionStartOptions.encode(options)
@@ -355,6 +362,13 @@ public class ExtensionProfile: ObservableObject {
         }
         print("🚀 Config content length:", configContent.count)
         options["configContent"] = NSString(string: configContent)
+        #if os(iOS)
+            options["profileID"] = NSNumber(value: await SharedPreferences.selectedProfileID.get())
+            options["autoRecoveryEnabled"] = NSNumber(value: await SharedPreferences.autoRecoveryEnabled.get())
+            options["autoRecoveryManualToken"] = NSString(string: await SharedPreferences.autoRecoveryManualToken.get())
+            options["configCheckMode"] = NSNumber(value: configOverride != nil)
+        #endif
+
 
         #if !os(macOS)
             options["ignoreMemoryLimit"] = await NSNumber(value: SharedPreferences.ignoreMemoryLimit.get())
@@ -401,6 +415,9 @@ public class ExtensionProfile: ObservableObject {
         }
 
         guard let manager else { return }
+        #if os(iOS)
+            await SharedPreferences.markManualRecoveryAction()
+        #endif
 
         if manager.isOnDemandEnabled {
             if let proto = manager.protocolConfiguration as? NETunnelProviderProtocol {

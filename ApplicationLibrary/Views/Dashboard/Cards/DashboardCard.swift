@@ -2,7 +2,6 @@ import Foundation
 import SwiftUI
 
 public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable {
-    case status
     case uploadTraffic
     case downloadTraffic
     case httpProxy
@@ -15,8 +14,6 @@ public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable
 
     public var title: LocalizedStringKey {
         switch self {
-        case .status:
-            return "Status"
         case .uploadTraffic:
             return "Upload"
         case .downloadTraffic:
@@ -32,8 +29,6 @@ public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable
 
     public var systemImage: String {
         switch self {
-        case .status:
-            return "info.circle.fill"
         case .uploadTraffic:
             return "arrow.up.circle.fill"
         case .downloadTraffic:
@@ -49,7 +44,7 @@ public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable
 
     public var isHalfWidth: Bool {
         switch self {
-        case .status, .uploadTraffic, .downloadTraffic:
+        case .uploadTraffic, .downloadTraffic:
             return true
         case .httpProxy, .clashMode, .profile:
             return false
@@ -61,6 +56,6 @@ public enum DashboardCard: String, CaseIterable, Identifiable, Codable, Hashable
     }
 
     public static var defaultOrder: [DashboardCard] {
-        [.uploadTraffic, .downloadTraffic, .status, .httpProxy, .clashMode, .profile]
+        [.uploadTraffic, .downloadTraffic, .httpProxy, .clashMode, .profile]
     }
 }

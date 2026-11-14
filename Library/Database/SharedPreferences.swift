@@ -20,6 +20,27 @@ import Foundation
 #endif
 
 public enum SharedPreferences {
+    #if os(iOS)
+        public static let autoRecoveryEnabled = Preference<Bool>("auto_recovery_enabled", defaultValue: true)
+        static let autoRecoveryManualToken = Preference<String>("auto_recovery_manual_token", defaultValue: "")
+
+        public static func markManualRecoveryAction() async {
+            await autoRecoveryManualToken.set(UUID().uuidString)
+        }
+    #endif
+
+    public static let serverSplitRoutingEnabled = Preference<Bool>("server_split_routing_enabled", defaultValue: true)
+    public static let serverSplitRoutingSendStats = Preference<Bool>("server_split_routing_send_stats", defaultValue: false)
+    public static let serverSplitRoutingOnlyMyDomains = Preference<Bool>("server_split_routing_only_my_domains", defaultValue: false)
+    // Ответ GET /routing/singbox (JSON) и его rulesVersion.
+    public static let serverSplitRoutingCache = Preference<String>("server_split_routing_cache", defaultValue: "")
+    // Копия ключа доступа для расширения: оно не видит UserDefaults приложения.
+    public static let serverSplitRoutingAccessKey = Preference<String>("server_split_routing_access_key", defaultValue: "")
+    // Окно накопления статистики (сек) и неотправленные домены с числом обращений.
+    public static let serverSplitRoutingReportInterval = Preference<Int>("server_split_routing_report_interval", defaultValue: 300)
+    public static let serverSplitRoutingPendingVisits = Preference<[String: Int]>("server_split_routing_pending_visits", defaultValue: [:])
+    public static let serverSplitRoutingVersion = Preference<Int64>("server_split_routing_version", defaultValue: 0)
+
     public static let selectedProfileID = Preference<Int64>("selected_profile_id", defaultValue: -1)
 
     #if !os(macOS)
@@ -54,6 +75,7 @@ public enum SharedPreferences {
             let names = [ignoreMemoryLimit.name]
         #else
             let names = [
+                autoRecoveryEnabled.name,
                 ignoreMemoryLimit.name,
                 includeAllNetworks.name,
                 excludeAPNs.name,

@@ -8,6 +8,9 @@ public final class OverviewViewModel: BaseViewModel {
     @Published public var reasserting = false
 
     public func switchProfile(_ profileID: Int64, profile: ExtensionProfile, environments: ExtensionEnvironments) async {
+        #if os(iOS)
+            await SharedPreferences.markManualRecoveryAction()
+        #endif
         await SharedPreferences.selectedProfileID.set(profileID)
         environments.selectedProfileUpdate.send()
 

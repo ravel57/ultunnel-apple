@@ -311,6 +311,10 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
     }
 
     private func onUpdateDefaultInterface(_ listener: LibboxInterfaceUpdateListenerProtocol, _ path: Network.NWPath) {
+        #if os(iOS)
+            tunnel.updateRecoveryNetwork(path)
+        #endif
+
         guard path.status != .unsatisfied,
               let defaultInterface = path.availableInterfaces.first
         else {
