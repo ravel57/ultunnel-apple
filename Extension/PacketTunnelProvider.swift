@@ -4,6 +4,8 @@ import Library
 
 private let packetTunnelAppGroupID = FilePath.groupName
 
+private let maxPacketTunnelLogBytes: UInt64 = 2 * 1024 * 1024
+
 private func appendPacketTunnelLog(_ message: String) {
     let directory = FilePath.sharedDirectory
     try? FileManager.default.createDirectory(
@@ -12,6 +14,14 @@ private func appendPacketTunnelLog(_ message: String) {
     )
 
     let url = directory.appendingPathComponent("tunnel-extension.log")
+    if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+       let size = attrs[.size] as? UInt64,
+       size >= maxPacketTunnelLogBytes {
+        let rotated = directory.appendingPathComponent("tunnel-extension.log.1")
+        try? FileManager.default.removeItem(at: rotated)
+        try? FileManager.default.moveItem(at: url, to: rotated)
+    }
+
     let line = "\(Date()) \(message)\n"
 
     guard let data = line.data(using: .utf8) else {
