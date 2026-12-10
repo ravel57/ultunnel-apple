@@ -20,10 +20,10 @@ public struct DashboardView: View {
             #if os(macOS)
             if Variant.useSystemExtension {
                 Group {
-                    if !systemExtensionInstalled {
+                    if !coordinator.systemExtensionInstalled {
                         FormView {
                             InstallSystemExtensionButton {
-                                await reload()
+                                await coordinator.reload()
                             }
                         }
                     } else {
@@ -31,7 +31,7 @@ public struct DashboardView: View {
                     }
                 }
                 .onAppear {
-                    Task { await reload() }
+                    Task { await coordinator.reload() }
                 }
             } else {
                 DashboardView0(coordinator: coordinator)
@@ -49,8 +49,8 @@ public struct DashboardView: View {
         #if os(macOS)
         .onChangeCompat(of: controlActiveState) { newValue in
             if newValue != .inactive {
-                if Variant.useSystemExtension, !isLoading {
-                    Task { await reload() }
+                if Variant.useSystemExtension, !coordinator.isLoading {
+                    Task { await coordinator.reload() }
                 }
             }
         }

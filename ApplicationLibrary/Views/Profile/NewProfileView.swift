@@ -182,7 +182,7 @@ public struct NewProfileView: View {
                         viewModel.fileURL = urls[0]
                     }
                 } catch {
-                    viewModel.alert = AlertState(error: error)
+                    viewModel.alert = AlertState(action: "import profile", error: error)
                     return
                 }
             }

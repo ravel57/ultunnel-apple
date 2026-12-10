@@ -42,8 +42,17 @@ struct ControlDomainsView: View {
         }
     }
 
-    private enum Choice: Hashable {
+    private enum Choice: CaseIterable, Hashable {
         case auto, proxy, direct, block
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .auto: return "Auto"
+            case .proxy: return "VPN"
+            case .direct: return "Bypass"
+            case .block: return "Block"
+            }
+        }
 
         init(_ domain: ControlVisitedDomain) {
             guard domain.hasRule else {
@@ -78,9 +87,7 @@ struct ControlDomainsView: View {
                 Text("No domains yet. Turn on statistics sending and browse for a while.")
                     .foregroundStyle(.secondary)
             }
-            ForEach(items) { item in
-                row(item)
-            }
+            domainRows
             if items.count < total {
                 FormButton {
                     Task { await load(append: true) }
@@ -108,6 +115,34 @@ struct ControlDomainsView: View {
         #endif
     }
 
+    @ViewBuilder
+    private var domainRows: some View {
+        #if os(macOS)
+        if filter == .all {
+            let grouped = Dictionary(grouping: items, by: Choice.init)
+            ForEach(Choice.allCases, id: \.self) { choice in
+                if let domains = grouped[choice] {
+                    Section {
+                        ForEach(domains) { item in
+                            row(item)
+                        }
+                    } header: {
+                        Text(choice.title)
+                    }
+                }
+            }
+        } else {
+            ForEach(items) { item in
+                row(item)
+            }
+        }
+        #else
+        ForEach(items) { item in
+            row(item)
+        }
+        #endif
+    }
+
     private func row(_ item: ControlVisitedDomain) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(item.domain)
@@ -121,10 +156,9 @@ struct ControlDomainsView: View {
                 get: { Choice(item) },
                 set: { choice in Task { await change(item, to: choice) } }
             )) {
-                Text("Auto").tag(Choice.auto)
-                Text("VPN").tag(Choice.proxy)
-                Text("Bypass").tag(Choice.direct)
-                Text("Block").tag(Choice.block)
+                ForEach(Choice.allCases, id: \.self) { choice in
+                    Text(choice.title).tag(choice)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()

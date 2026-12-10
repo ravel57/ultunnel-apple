@@ -21,8 +21,35 @@ public enum SettingsPage: Hashable {
 }
 #endif
 
+#if os(iOS)
+public enum AppAppearance: String, CaseIterable {
+    case system, light, dark
+
+    public static let storageKey = "appAppearance"
+
+    public var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .system: return "System Appearance"
+        case .light: return "Light Appearance"
+        case .dark: return "Dark Appearance"
+        }
+    }
+}
+#endif
+
 public struct SettingView: View {
     @AppStorage("accessKey") private var accessKey: String = ""
+    #if os(iOS)
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
+    #endif
 
     @EnvironmentObject private var environments: ExtensionEnvironments
     @Environment(\.selection) private var selection
@@ -195,6 +222,16 @@ public struct SettingView: View {
                     }
                 }
                 .disabled(isReloadingConfigs || accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            #endif
+
+            #if os(iOS)
+            Section {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases, id: \.self) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
             }
             #endif
 

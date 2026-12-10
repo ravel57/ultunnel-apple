@@ -313,14 +313,6 @@ public struct ProfileCard: View {
 //                viewModel.shareItemType = nil
 //                shareProfile(profile, type: shareItemType)
 //            }
-            #if os(macOS)
-            .background(ViewAnchor { viewModel.shareButtonView = $0 })
-            .popover(isPresented: $viewModel.showQRCode, arrowEdge: .bottom) {
-                if let remoteURL = profile.remoteURL {
-                    QRCodeContentView(profileName: profile.name, remoteURL: remoteURL)
-                }
-            }
-            #endif
         #endif
     }
 

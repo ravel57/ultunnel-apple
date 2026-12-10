@@ -8,6 +8,7 @@ struct MainView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var environments: ExtensionEnvironments
 
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @AppStorage("accessKey") private var accessKey: String = ""
     @State private var selection = NavigationPage.dashboard
     @State private var importProfile: LibboxProfileContent?
@@ -41,11 +42,7 @@ struct MainView: View {
     }
 
     var body: some View {
-        if Variant.screenshotMode {
-            mainBody.preferredColorScheme(.dark)
-        } else {
-            mainBody
-        }
+        mainBody.preferredColorScheme(Variant.screenshotMode ? .dark : appearance.colorScheme)
     }
 
     private var baseTabView: some View {
