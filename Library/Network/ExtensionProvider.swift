@@ -460,11 +460,12 @@ open class ExtensionProvider: NEPacketTunnelProvider {
         #if os(iOS)
             connectionRecovery.stop()
             let savedEnabled = await SharedPreferences.autoRecoveryEnabled.get()
+            let savedAutoBest = await SharedPreferences.autoBestServer.get()
             let savedProfileID = await SharedPreferences.selectedProfileID.get()
             let savedManualToken = await SharedPreferences.autoRecoveryManualToken.get()
             let checkMode = (tunnelOptions?["configCheckMode"] as? NSNumber)?.boolValue ?? false
             let enabled = (tunnelOptions?["autoRecoveryEnabled"] as? NSNumber)?.boolValue ?? savedEnabled
-            let autoBest = (tunnelOptions?["autoBestServer"] as? NSNumber)?.boolValue ?? (await SharedPreferences.autoBestServer.get())
+            let autoBest = (tunnelOptions?["autoBestServer"] as? NSNumber)?.boolValue ?? savedAutoBest
             var profileID = (tunnelOptions?["profileID"] as? NSNumber)?.int64Value ?? savedProfileID
             let manualToken = tunnelOptions?["autoRecoveryManualToken"] as? String ?? savedManualToken
             writeMessage("(auto-recovery) configuration: enabled=\(enabled) autoBest=\(autoBest) checkMode=\(checkMode) profile=\(profileID)")
