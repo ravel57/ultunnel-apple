@@ -118,6 +118,7 @@ public struct OverviewView: View {
                 selectedProfileID: Binding(
                     get: { selectedProfileID },
                     set: { newID in
+                        guard newID != selectedProfileID else { return }
                         coordinator.reasserting = true
                         Task {
                             await coordinator.switchProfile(newID, profile: profile, environments: environments)

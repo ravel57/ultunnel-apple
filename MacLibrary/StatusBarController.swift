@@ -455,6 +455,15 @@ public class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func selectProfile(_ sender: NSMenuItem) {
         guard let profileID = sender.representedObject as? Int64 else { return }
         Task {
+            guard await SharedPreferences.selectedProfileID.get() != profileID else { return }
+            if environments.extensionProfile?.status.isConnected == true {
+                let alert = NSAlert()
+                alert.messageText = String(localized: "Switch VPN profile?")
+                alert.informativeText = String(localized: "The VPN will reconnect using the new profile.")
+                alert.addButton(withTitle: String(localized: "Yes"))
+                alert.addButton(withTitle: String(localized: "No"))
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+            }
             await SharedPreferences.selectedProfileID.set(profileID)
             environments.selectedProfileUpdate.send()
             if environments.extensionProfile?.status.isConnected == true {

@@ -8,6 +8,18 @@ import SwiftUI
 @MainActor
 struct ProfilePickerSheet: View {
     @EnvironmentObject private var environments: ExtensionEnvironments
+    @Binding var profileList: [ProfilePreview]
+    @Binding var selectedProfileID: Int64
+
+    var body: some View {
+        ProfilePickerContent(checker: environments.profileChecker, profileList: $profileList, selectedProfileID: $selectedProfileID)
+    }
+}
+
+@MainActor
+private struct ProfilePickerContent: View {
+    @ObservedObject var checker: ProfileChecker
+    @EnvironmentObject private var environments: ExtensionEnvironments
     @Environment(\.dismiss) private var dismiss
 
     @Binding var profileList: [ProfilePreview]
@@ -21,6 +33,7 @@ struct ProfilePickerSheet: View {
     #endif
     @State private var profileToEdit: Profile?
     @State private var alert: AlertState?
+    @State private var pendingProfileID: Int64?
     #if os(tvOS)
         @FocusState private var focusedProfileID: Int64?
         @State private var movingProfileID: Int64?
@@ -34,12 +47,49 @@ struct ProfilePickerSheet: View {
         #endif
     }
 
+    private var displayedProfiles: [ProfilePreview] {
+        isEditingActive ? profileList : checker.ranked(profileList)
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            ProfileCheckHeader(profileList: profileList)
-            Divider()
-            pickerContent
+        pickerContent
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    ProfileCheckHeader(profileList: profileList)
+                    Divider()
+                }
+                .background(.background)
+            }
+        .onAppear { checker.refresh(profiles: profileList) }
+        .onChangeCompat(of: profileList) { profiles in checker.refresh(profiles: profiles) }
+        .alert("Switch VPN profile?", isPresented: Binding(
+            get: { pendingProfileID != nil },
+            set: { if !$0 { pendingProfileID = nil } }
+        ), presenting: pendingProfileID) { id in
+            Button("Yes") { applyProfileSelection(id) }
+            Button("No", role: .cancel) {}
+        } message: { _ in
+            Text("The VPN will reconnect using the new profile.")
         }
+    }
+
+    private func selectProfile(_ id: Int64) {
+        guard !checker.checking else { return }
+        if id != selectedProfileID, environments.extensionProfile?.status.isConnected == true {
+            pendingProfileID = id
+        } else {
+            applyProfileSelection(id)
+        }
+    }
+
+    private func applyProfileSelection(_ id: Int64) {
+        guard !checker.checking else { return }
+        selectedProfileID = id
+        Task {
+            await SharedPreferences.autoBestServer.set(false)
+        }
+        dismiss()
     }
 
     @ViewBuilder
@@ -63,7 +113,7 @@ struct ProfilePickerSheet: View {
             iOSListContent
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        EditButton()
+                        EditButton().disabled(checker.checking)
                     }
                 }
                 .sheet(item: $profileToEdit) { profile in
@@ -94,14 +144,13 @@ struct ProfilePickerSheet: View {
         @available(iOS 26, *)
         private var iOSNormalList: some View {
             List {
-                ForEach(profileList, id: \.id) { profile in
+                ForEach(displayedProfiles, id: \.id) { profile in
                     ProfilePickerRow(
                         profile: profile,
                         isSelected: profile.id == selectedProfileID,
                         alert: $alert,
                         onSelect: {
-                            selectedProfileID = profile.id
-                            dismiss()
+                            selectProfile(profile.id)
                         },
                         onEdit: {
                             profileToEdit = profile.origin
@@ -111,6 +160,7 @@ struct ProfilePickerSheet: View {
                         }
                     )
                     .environmentObject(environments)
+                    .disabled(checker.checking)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
@@ -162,6 +212,7 @@ struct ProfilePickerSheet: View {
                 EditProfileView()
                     .environmentObject(profile)
                     .environmentObject(environments)
+                    .disabled(checker.checking)
                     .toolbar {
                         ToolbarItemGroup(placement: .topBarLeading) {
                             BackButton()
@@ -203,6 +254,7 @@ struct ProfilePickerSheet: View {
                     EditProfileView()
                         .environmentObject(profile)
                         .environmentObject(environments)
+                        .disabled(checker.checking)
                 }
                 .frame(minWidth: 500, minHeight: 400)
             }
@@ -215,7 +267,7 @@ struct ProfilePickerSheet: View {
         #if os(tvOS)
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(profileList, id: \.id) { profile in
+                    ForEach(displayedProfiles, id: \.id) { profile in
                         ProfilePickerRow(
                             profile: profile,
                             isSelected: profile.id == selectedProfileID,
@@ -223,8 +275,7 @@ struct ProfilePickerSheet: View {
                             alert: $alert,
                             focusedProfileID: $focusedProfileID,
                             onSelect: {
-                                selectedProfileID = profile.id
-                                dismiss()
+                                selectProfile(profile.id)
                             },
                             onEdit: {
                                 profileToEdit = profile.origin
@@ -248,6 +299,7 @@ struct ProfilePickerSheet: View {
                             }
                         )
                         .environmentObject(environments)
+                        .disabled(checker.checking)
                     }
                 }
                 .padding()
@@ -279,7 +331,7 @@ struct ProfilePickerSheet: View {
             }
         #elseif os(macOS)
             List {
-                ForEach(profileList, id: \.id) { profile in
+                ForEach(displayedProfiles, id: \.id) { profile in
                     macOSProfileRow(profile)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -289,14 +341,13 @@ struct ProfilePickerSheet: View {
             .listStyle(.plain)
         #else
             List {
-                ForEach(profileList, id: \.id) { profile in
+                ForEach(displayedProfiles, id: \.id) { profile in
                     ProfilePickerRow(
                         profile: profile,
                         isSelected: profile.id == selectedProfileID,
                         alert: $alert,
                         onSelect: {
-                            selectedProfileID = profile.id
-                            dismiss()
+                            selectProfile(profile.id)
                         },
                         onEdit: {
                             profileToEdit = profile.origin
@@ -306,6 +357,7 @@ struct ProfilePickerSheet: View {
                         }
                     )
                     .environmentObject(environments)
+                    .disabled(checker.checking)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
@@ -329,14 +381,13 @@ struct ProfilePickerSheet: View {
 
         private var legacyEditingList: some View {
             List {
-                ForEach(profileList, id: \.id) { profile in
+                ForEach(displayedProfiles, id: \.id) { profile in
                     LegacyProfilePickerRow(
                         profile: profile,
                         isSelected: profile.id == selectedProfileID,
                         alert: $alert,
                         onSelect: {
-                            selectedProfileID = profile.id
-                            dismiss()
+                            selectProfile(profile.id)
                         },
                         onEdit: {
                             profileToEdit = profile.origin
@@ -346,6 +397,7 @@ struct ProfilePickerSheet: View {
                         }
                     )
                     .environmentObject(environments)
+                    .disabled(checker.checking)
                 }
                 .onMove(perform: legacyMoveProfile)
                 .onDelete(perform: legacyDeleteProfile)
@@ -354,14 +406,13 @@ struct ProfilePickerSheet: View {
 
         private var legacyNormalList: some View {
             List {
-                ForEach(profileList, id: \.id) { profile in
+                ForEach(displayedProfiles, id: \.id) { profile in
                     LegacyProfilePickerRow(
                         profile: profile,
                         isSelected: profile.id == selectedProfileID,
                         alert: $alert,
                         onSelect: {
-                            selectedProfileID = profile.id
-                            dismiss()
+                            selectProfile(profile.id)
                         },
                         onEdit: {
                             profileToEdit = profile.origin
@@ -371,11 +422,13 @@ struct ProfilePickerSheet: View {
                         }
                     )
                     .environmentObject(environments)
+                    .disabled(checker.checking)
                 }
             }
         }
 
         private func legacyMoveProfile(from source: IndexSet, to destination: Int) {
+            guard !checker.checking else { return }
             profileList.move(fromOffsets: source, toOffset: destination)
             for (index, profile) in profileList.enumerated() {
                 profileList[index].order = UInt32(index)
@@ -392,6 +445,7 @@ struct ProfilePickerSheet: View {
         }
 
         private func legacyDeleteProfile(at offsets: IndexSet) {
+            guard !checker.checking else { return }
             let profilesToDelete = offsets.map { profileList[$0].origin }
             profileList.remove(atOffsets: offsets)
             Task {
@@ -407,6 +461,7 @@ struct ProfilePickerSheet: View {
     #endif
 
     private func updateProfile(_ profile: ProfilePreview) async {
+        guard !checker.checking else { return }
         do {
             try await profile.origin.updateRemoteProfile()
             environments.profileUpdate.send()
@@ -416,6 +471,7 @@ struct ProfilePickerSheet: View {
     }
 
     private func moveProfile(from source: IndexSet, to destination: Int) {
+        guard !checker.checking else { return }
         profileList.move(fromOffsets: source, toOffset: destination)
         for (index, profile) in profileList.enumerated() {
             profileList[index].order = UInt32(index)
@@ -432,6 +488,7 @@ struct ProfilePickerSheet: View {
     }
 
     private func deleteProfile(at offsets: IndexSet) {
+        guard !checker.checking else { return }
         let profilesToDelete = offsets.map { profileList[$0].origin }
         profileList.remove(atOffsets: offsets)
         Task {
@@ -453,8 +510,7 @@ struct ProfilePickerSheet: View {
                 isEditing: isEditingActive,
                 alert: $alert,
                 onSelect: {
-                    selectedProfileID = profile.id
-                    dismiss()
+                    selectProfile(profile.id)
                 },
                 onEdit: {
                     profileToEdit = profile.origin
@@ -484,6 +540,8 @@ struct ProfilePickerSheet: View {
         }
 
         private func handleDrop(items: [String], targetID: Int64) -> Bool {
+            guard !checker.checking else { return false }
+            guard isEditingActive || !profileList.contains(where: { checker.measurements[$0.name]?.score != nil }) else { return false }
             guard let draggedIDString = items.first,
                   let draggedID = Int64(draggedIDString),
                   let fromIndex = profileList.firstIndex(where: { $0.id == draggedID }),
@@ -957,7 +1015,7 @@ private struct ProfilePickerRow: View {
     private var profileInfo: some View {
         VStack(alignment: .leading, spacing: 4) {
             profileInfoBase
-            ProfileCheckStatusLine(profileID: profile.id)
+            ProfileCheckStatusLine(profileID: profile.id, profileName: profile.name)
         }
     }
 
@@ -1322,7 +1380,7 @@ private struct ProfilePickerRow: View {
         private var profileInfo: some View {
             VStack(alignment: .leading, spacing: 4) {
                 profileInfoBase
-                ProfileCheckStatusLine(profileID: profile.id)
+                ProfileCheckStatusLine(profileID: profile.id, profileName: profile.name)
             }
         }
 

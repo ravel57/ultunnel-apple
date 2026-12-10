@@ -206,10 +206,91 @@ final class IOSConnectionRecovery {
         }
     }
 
+    struct StartupSelection: Sendable {
+        let profileID: Int64
+        let raw: String
+    }
+
+    /// Probes saved profiles over HTTPS in rating order before connecting.
+    /// Returns the highest-ranked working profile, or `nil` if none respond.
+    func findStartupProfile(allowed: @escaping () -> Bool) async -> StartupSelection? {
+        guard let owner, allowed() else { return nil }
+        do {
+            var profiles = try await ProfileManager.list()
+            let ranking = await SharedPreferences.profileRanking.get()
+            if !ranking.isEmpty {
+                let rankIndex = Dictionary(uniqueKeysWithValues: ranking.enumerated().map { ($0.element, $0.offset) })
+                profiles.sort { lhs, rhs in
+                    (rankIndex[lhs.name] ?? Int.max) < (rankIndex[rhs.name] ?? Int.max)
+                }
+            }
+            guard !profiles.isEmpty else { return nil }
+            let deadline = ProcessInfo.processInfo.systemUptime + 60
+            for start in stride(from: 0, to: profiles.count, by: 9) {
+                guard !Task.isCancelled, allowed(), ProcessInfo.processInfo.systemUptime < deadline else { return nil }
+                let slice = profiles[start ..< min(start + 9, profiles.count)]
+                var batch: [(id: Int64, raw: String, port: Int32)] = []
+                var nextPort: Int32 = 30000
+                for profile in slice {
+                    guard !Task.isCancelled, allowed() else { return nil }
+                    guard let id = profile.id else { continue }
+                    do {
+                        let raw = try await profile.readAsync()
+                        let config = try IOSRecoveryConfig.parse(raw)
+                        guard (config["inbounds"] as? [[String: Any]] ?? []).contains(where: { $0["type"] as? String == "tun" }) else {
+                            continue
+                        }
+                        let port = try IOSRecoveryConfig.availablePort(from: nextPort)
+                        nextPort = port + 1
+                        let check = try ProfileChecker.recoveryCandidate(id: id, content: raw, port: port)
+                        try IOSRecoveryConfig.validate(check)
+                        batch.append((id: id, raw: raw, port: port))
+                    } catch {
+                        owner.writeMessage("(auto-best) profile \(id) skipped: \(error.localizedDescription)")
+                    }
+                }
+                guard !batch.isEmpty else { continue }
+                let combined = try ProfileChecker.recoveryCandidates(batch.map { (id: $0.id, content: $0.raw, port: $0.port) })
+                try IOSRecoveryConfig.validate(combined)
+                try owner.installRecoveryRuntime(combined, allowed: allowed)
+                let firstID = batch[0].id
+                let workingIDs = await withTaskGroup(of: Int64?.self) { group -> Set<Int64> in
+                    for candidate in batch {
+                        group.addTask {
+                            let healthy = await Self.probe(candidate.port, timeout: 5, allowed: allowed)
+                            return healthy ? candidate.id : nil
+                        }
+                    }
+                    var passed = Set<Int64>()
+                    for await id in group {
+                        if let id {
+                            passed.insert(id)
+                            if id == firstID {
+                                group.cancelAll()
+                                break
+                            }
+                        }
+                    }
+                    return passed
+                }
+                if let winner = batch.first(where: { workingIDs.contains($0.id) }) {
+                    return StartupSelection(profileID: winner.id, raw: winner.raw)
+                }
+            }
+        } catch {
+            owner.writeMessage("(auto-best) startup check failed: \(error.localizedDescription)")
+        }
+        return nil
+    }
+
     private struct Candidate: Sendable {
         let id: Int64
+        let name: String
         let raw: String
         let port: Int32
+        let speedtestBaseURL: String?
+        let subscriptionURL: String?
+        let sni: String?
     }
 
     private func recover(_ original: Runtime, ticket: Ticket) async -> Bool {
@@ -223,7 +304,16 @@ final class IOSConnectionRecovery {
             }
         }
         do {
-            let profiles = try await ProfileManager.list().filter { $0.id != original.profileID }
+            var profiles = try await ProfileManager.list().filter { $0.id != original.profileID }
+            if await SharedPreferences.autoBestServer.get() {
+                let ranking = await SharedPreferences.profileRanking.get()
+                if !ranking.isEmpty {
+                    let rankIndex = Dictionary(uniqueKeysWithValues: ranking.enumerated().map { ($0.element, $0.offset) })
+                    profiles.sort { lhs, rhs in
+                        (rankIndex[lhs.name] ?? Int.max) < (rankIndex[rhs.name] ?? Int.max)
+                    }
+                }
+            }
             var candidates: [Candidate] = []
             var nextPort: Int32 = 30000
             for profile in profiles {
@@ -241,7 +331,10 @@ final class IOSConnectionRecovery {
                     nextPort = port + 1
                     let check = try ProfileChecker.recoveryCandidate(id: id, content: raw, port: port)
                     try IOSRecoveryConfig.validate(check)
-                    candidates.append(Candidate(id: id, raw: raw, port: port))
+                    candidates.append(Candidate(id: id, name: profile.name, raw: raw, port: port,
+                                                speedtestBaseURL: profile.speedtestBaseURL,
+                                                subscriptionURL: profile.subscriptionURL ?? profile.remoteURL,
+                                                sni: IperfSessionEndpoint.sni(in: config)))
                 } catch {
                     owner.writeMessage("(auto-recovery) profile \(id) skipped: \(error.localizedDescription)")
                 }
@@ -259,6 +352,8 @@ final class IOSConnectionRecovery {
             // One reload, one inbound per candidate; the existing TUN remains in the config.
             try owner.installRecoveryRuntime(merged) { self.valid(ticket) }
             activity.ensureConnected(force: true)
+            let panelSnis = IperfSessionEndpoint.siblingSnis(candidates.map { ($0.name, $0.sni) })
+            let deadline = ProcessInfo.processInfo.systemUptime + 60
             let winner = await withTaskGroup(of: Candidate?.self) { group -> Candidate? in
                 for candidate in candidates {
                     group.addTask {
@@ -271,13 +366,16 @@ final class IOSConnectionRecovery {
                 }
                 defer { group.cancelAll() }
                 for await result in group {
-                    if let result { return result }
-                    if Task.isCancelled || !self.valid(ticket) { return nil }
+                    guard !Task.isCancelled, self.valid(ticket), ProcessInfo.processInfo.systemUptime < deadline else { return nil }
+                    if let result {
+                        let sni = result.sni ?? panelSnis[IperfSessionEndpoint.serverKey(result.name)]
+                        if await recoverySpeedOK(result, sni: sni), self.valid(ticket) { return result }
+                    }
                 }
                 return nil
             }
             if let winner, valid(ticket), await selected(original) {
-                owner.writeMessage("(auto-recovery) first working profile \(winner.id); remaining checks cancelled")
+                owner.writeMessage("(auto-recovery) profile \(winner.id) passed HTTPS and bandwidth checks")
                 let replacement = try IOSRecoveryConfig.prepare(winner.raw)
                 try IOSRecoveryConfig.validate(replacement.content)
                 try owner.installRecoveryRuntime(replacement.content) { self.valid(ticket) }
@@ -295,6 +393,7 @@ final class IOSConnectionRecovery {
                                               port: replacement.port, manualToken: original.manualToken)
                         }
                         owner.writeMessage("(auto-recovery) selected working profile \(winner.id)")
+                        await EventNotifier.notifyServerSwitched(to: winner.name)
                     } else {
                         let selectedID = await SharedPreferences.selectedProfileID.get()
                         let sameManualAction = await SharedPreferences.autoRecoveryManualToken.get() == original.manualToken
@@ -321,6 +420,31 @@ final class IOSConnectionRecovery {
             }
         }
         return committed
+    }
+
+    private func recoverySpeedOK(_ candidate: Candidate, sni: String?) async -> Bool {
+        let cancellation = MeasurementCancellation()
+        do {
+            let speed = try await withTaskCancellationHandler {
+                let url = try IperfSessionEndpoint.resolve(baseURL: candidate.speedtestBaseURL,
+                                                           subscriptionURL: candidate.subscriptionURL, sni: sni)
+                let opened = try await IperfSessionAPI.open(port: candidate.port, url: url, cancellation: cancellation)
+                return try await Task.detached {
+                    try IperfClient.run(port: candidate.port, host: opened.session.host, targetPort: opened.session.port,
+                                        expiresAt: opened.expiresAt, reverse: true, cancellation: cancellation,
+                                        duration: 5, streamCount: 1) { _ in }
+                }.value
+            } onCancel: {
+                cancellation.cancel()
+            }
+            owner?.writeMessage("(auto-recovery) profile \(candidate.id): download \(speed) Mbit/s")
+            return speed >= 1.0
+        } catch {
+            if !Task.isCancelled {
+                owner?.writeMessage("(auto-recovery) profile \(candidate.id): bandwidth check failed")
+            }
+            return false
+        }
     }
 
     private static func probe(_ port: Int32, timeout: TimeInterval = 2, allowed: @escaping () -> Bool) async -> Bool {

@@ -16,6 +16,7 @@ struct MainView: View {
     @State private var showGroups = false
     @State private var showConnections = false
     @State private var buttonState = ButtonVisibilityState()
+    @State private var didAttemptLaunchConnect = false
 
 //    private let profileEditor: (Binding<String>, Bool) -> AnyView = { text, isEditable in
 //        AnyView(ProfileEditorWrapperView(text: text, isEditable: isEditable))
@@ -69,7 +70,7 @@ struct MainView: View {
 
     @ViewBuilder
     private func tabContent(for page: NavigationPage, showsBottomAccessory: Bool) -> some View {
-        if showsBottomAccessory {
+        if showsBottomAccessory && page != .settings {
             let content = page.contentView
                 .navigationTitle(page.title)
                 .tabViewBottomAccessoryCompat {
@@ -100,24 +101,41 @@ struct MainView: View {
     }
 
     private var bottomAccessoryContent: some View {
-        HStack(spacing: 12) {
-            if let profile = environments.extensionProfile {
-                StatusText(profile: profile)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        ZStack(alignment: .bottom) {
+            StartStopButton(showsRuntimeDuration: false)
+                .buttonStyle(VPNButtonStyle())
+
+            HStack(alignment: .bottom) {
+                if let profile = environments.extensionProfile, profile.status.isConnectedStrict {
+                    RuntimeDurationText(profile: profile)
+                }
+                Spacer(minLength: 0)
+                NavigationButtonsView(
+                    showGroupsButton: buttonState.showGroupsButton,
+                    showConnectionsButton: buttonState.showConnectionsButton,
+                    groupsCount: buttonState.groupsCount,
+                    connectionsCount: buttonState.connectionsCount,
+                    onGroupsTap: { showGroups = true },
+                    onConnectionsTap: { showConnections = true }
+                )
             }
-            NavigationButtonsView(
-                showGroupsButton: buttonState.showGroupsButton,
-                showConnectionsButton: buttonState.showConnectionsButton,
-                groupsCount: buttonState.groupsCount,
-                connectionsCount: buttonState.connectionsCount,
-                onGroupsTap: { showGroups = true },
-                onConnectionsTap: { showConnections = true }
-            )
-            Divider()
-            StartStopButton(showsRuntimeDuration: true)
         }
-        .padding(.horizontal)
+        .frame(maxWidth: .infinity)
         .tint(.primary)
+    }
+
+    private struct VPNButtonStyle: ButtonStyle {
+        @Environment(\.isEnabled) private var isEnabled
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 80, height: 80)
+                .background(Color.accentColor.opacity(configuration.isPressed ? 0.36 : 0.22), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .opacity(isEnabled ? 1 : 0.45)
+        }
     }
 
     private var mainBody: some View {
@@ -140,10 +158,16 @@ struct MainView: View {
                     Task { @MainActor in updateButtonVisibility() }
                 }
                 .onReceive(environments.$extensionProfile) { _ in
-                    Task { @MainActor in updateButtonVisibility() }
+                    Task { @MainActor in
+                        updateButtonVisibility()
+                        await attemptConnectOnLaunchIfNeeded()
+                    }
                 }
                 .onReceive(environments.$emptyProfiles) { _ in
-                    Task { @MainActor in updateButtonVisibility() }
+                    Task { @MainActor in
+                        updateButtonVisibility()
+                        await attemptConnectOnLaunchIfNeeded()
+                    }
                 }
                 .sheet(isPresented: $showGroups) {
                     GroupsSheetContent()
@@ -157,12 +181,18 @@ struct MainView: View {
                 selection = .settings
             }
             environments.postReload()
+            Task {
+                await refreshSubscriptionIfNeeded()
+            }
         }
         .alert($alert)
         .globalChecks()
         .onChangeCompat(of: scenePhase) { newValue in
             if newValue == .active {
                 environments.postReload()
+                Task {
+                    await refreshSubscriptionIfNeeded()
+                }
             }
         }
         .environment(\.selection, $selection)
@@ -179,34 +209,72 @@ struct MainView: View {
         )
     }
 
-    private struct StatusText: View {
+    @MainActor
+    private func attemptConnectOnLaunchIfNeeded() async {
+        guard !didAttemptLaunchConnect,
+              !environments.extensionProfileLoading,
+              !environments.emptyProfiles,
+              let profile = environments.extensionProfile
+        else {
+            return
+        }
+        didAttemptLaunchConnect = true
+        guard await SharedPreferences.connectOnLaunch.get(),
+              profile.status == .disconnected
+        else {
+            return
+        }
+        do {
+            try await profile.start()
+        } catch {
+            alert = AlertState(action: "start service", error: error)
+        }
+    }
+
+    private func refreshSubscriptionIfNeeded() async {
+        let trimmed = accessKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if await ProfileManager.refreshSubscriptionIfNeeded(accessKey: trimmed) {
+            await MainActor.run {
+                environments.postReload()
+                environments.profileUpdate.send()
+            }
+        }
+    }
+
+    private struct RuntimeDurationText: View {
         @ObservedObject var profile: ExtensionProfile
+        @State private var currentTime = Date()
+        private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
         var body: some View {
-            Text(statusText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .fixedSize()
+            Group {
+                if let duration = runtimeDuration {
+                    Text(duration)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            .onReceive(timer) { _ in
+                guard !Variant.screenshotMode else { return }
+                currentTime = Date()
+            }
         }
 
-        private var statusText: String {
-            switch profile.status {
-            case .invalid:
-                return String(localized: "Invalid")
-            case .disconnected:
-                return String(localized: "Stopped")
-            case .connecting:
-                return String(localized: "Starting")
-            case .connected:
-                return String(localized: "Started")
-            case .reasserting:
-                return String(localized: "Reasserting")
-            case .disconnecting:
-                return String(localized: "Stopping")
-            @unknown default:
-                return String(localized: "Unknown")
+        private var runtimeDuration: String? {
+            guard let connectedDate = profile.connectedDate else { return nil }
+            let interval: TimeInterval = Variant.screenshotMode ? 3600 : currentTime.timeIntervalSince(connectedDate)
+            guard interval >= 0 else { return nil }
+            let hours = Int(interval) / 3600
+            let minutes = Int(interval) / 60 % 60
+            let seconds = Int(interval) % 60
+            if hours > 0 {
+                return String(format: "%d:%02d:%02d", hours, minutes, seconds)
             }
+            return String(format: "%d:%02d", minutes, seconds)
         }
     }
 

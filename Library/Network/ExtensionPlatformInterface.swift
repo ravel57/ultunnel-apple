@@ -25,6 +25,15 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
         }
     }
 
+    private func ipv6Routes(from iterator: LibboxRoutePrefixIteratorProtocol?) -> [NEIPv6Route] {
+        guard let iterator else { return [] }
+        var routes: [NEIPv6Route] = []
+        while iterator.hasNext(), let prefix = iterator.next() {
+            routes.append(NEIPv6Route(destinationAddress: prefix.address(), networkPrefixLength: NSNumber(value: prefix.prefix())))
+        }
+        return routes
+    }
+
     private func openTun0(_ options: LibboxTunOptionsProtocol?, _ ret0_: UnsafeMutablePointer<Int32>?) async throws {
         guard let options else {
             throw NSError(domain: "ExtensionPlatformInterface", code: 0, userInfo: [NSLocalizedDescriptionKey: String(localized: "Nil options")])
@@ -141,54 +150,22 @@ public class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoc
 //            ipv4Settings.excludedRoutes = ipv4ExcludeRoutes
 //            settings.ipv4Settings = ipv4Settings
 
-//            var ipv6Address: [String] = []
-//            var ipv6Prefixes: [NSNumber] = []
-//            let ipv6AddressIterator = options.getInet6Address()!
-//            while ipv6AddressIterator.hasNext() {
-//                let ipv6Prefix = ipv6AddressIterator.next()!
-//                ipv6Address.append(ipv6Prefix.address())
-//                ipv6Prefixes.append(NSNumber(value: ipv6Prefix.prefix()))
-//            }
-//            let ipv6Settings = NEIPv6Settings(addresses: ipv6Address, networkPrefixLengths: ipv6Prefixes)
-//            var ipv6Routes: [NEIPv6Route] = []
-//            var ipv6ExcludeRoutes: [NEIPv6Route] = []
-//
-//            let inet6RouteAddressIterator = options.getInet6RouteAddress()!
-//            if inet6RouteAddressIterator.hasNext() {
-//                while inet6RouteAddressIterator.hasNext() {
-//                    let ipv6RoutePrefix = inet6RouteAddressIterator.next()!
-//                    ipv6Routes.append(NEIPv6Route(destinationAddress: ipv6RoutePrefix.address(), networkPrefixLength: NSNumber(value: ipv6RoutePrefix.prefix())))
-//                }
-//            } else if autoRouteUseSubRangesByDefault {
-//                ipv6Routes.append(NEIPv6Route(destinationAddress: "100::", networkPrefixLength: 8))
-//                ipv6Routes.append(NEIPv6Route(destinationAddress: "200::", networkPrefixLength: 7))
-//                ipv6Routes.append(NEIPv6Route(destinationAddress: "400::", networkPrefixLength: 6))
-//                ipv6Routes.append(NEIPv6Route(destinationAddress: "800::", networkPrefixLength: 5))
-//                ipv6Routes.append(NEIPv6Route(destinationAddress: "1000::", networkPrefixLength: 4))
-//                ipv6Routes.append(NEIPv6Route(destinationAddress: "2000::", networkPrefixLength: 3))
-//                ipv6Routes.append(NEIPv6Route(destinationAddress: "4000::", networkPrefixLength: 2))
-//                ipv6Routes.append(NEIPv6Route(destinationAddress: "8000::", networkPrefixLength: 1))
-//            } else {
-//                ipv6Routes.append(NEIPv6Route.default())
-//            }
-//
-//            let inet6RouteExcludeAddressIterator = options.getInet6RouteExcludeAddress()!
-//            while inet6RouteExcludeAddressIterator.hasNext() {
-//                let ipv6RoutePrefix = inet6RouteExcludeAddressIterator.next()!
-//                ipv6ExcludeRoutes.append(NEIPv6Route(destinationAddress: ipv6RoutePrefix.address(), networkPrefixLength: NSNumber(value: ipv6RoutePrefix.prefix())))
-//            }
-//
-//            if await SharedPreferences.excludeDefaultRoute.get(), !ipv6Routes.isEmpty {
-//                if !ipv6ExcludeRoutes.contains(where: { it in
-//                    it.destinationAddress == "::" && it.destinationNetworkPrefixLength == 127
-//                }) {
-//                    ipv6ExcludeRoutes.append(NEIPv6Route(destinationAddress: "::", networkPrefixLength: 127))
-//                }
-//            }
-//
-//            ipv6Settings.includedRoutes = ipv6Routes
-//            ipv6Settings.excludedRoutes = ipv6ExcludeRoutes
-//            settings.ipv6Settings = ipv6Settings
+            // A profile that rejects IPv6 in sing-box still needs an OS route into the TUN.
+            var ipv6Addresses: [String] = []
+            var ipv6Prefixes: [NSNumber] = []
+            if let addresses = options.getInet6Address() {
+                while addresses.hasNext(), let address = addresses.next() {
+                    ipv6Addresses.append(address.address())
+                    ipv6Prefixes.append(NSNumber(value: address.prefix()))
+                }
+            }
+            if !ipv6Addresses.isEmpty {
+                let ipv6Settings = NEIPv6Settings(addresses: ipv6Addresses, networkPrefixLengths: ipv6Prefixes)
+                let routes = ipv6Routes(from: options.getInet6RouteAddress())
+                ipv6Settings.includedRoutes = routes.isEmpty ? [NEIPv6Route.default()] : routes
+                ipv6Settings.excludedRoutes = ipv6Routes(from: options.getInet6RouteExcludeAddress())
+                settings.ipv6Settings = ipv6Settings
+            }
         }
 
 //        if options.isHTTPProxyEnabled() {

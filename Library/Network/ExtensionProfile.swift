@@ -347,7 +347,17 @@ public class ExtensionProfile: ObservableObject {
         if let configOverride {
             configContent = configOverride
         } else {
-            let profileID = await SharedPreferences.selectedProfileID.get()
+            var profileID = await SharedPreferences.selectedProfileID.get()
+            if await SharedPreferences.autoBestServer.get() {
+                let ranking = await SharedPreferences.profileRanking.get()
+                if !ranking.isEmpty, let allProfiles = try? await ProfileManager.list(), !allProfiles.isEmpty {
+                    let byName = Dictionary(uniqueKeysWithValues: allProfiles.map { ($0.name, $0) })
+                    if let best = ranking.compactMap({ byName[$0] }).first, let bestID = best.id {
+                        profileID = bestID
+                        await SharedPreferences.selectedProfileID.set(bestID)
+                    }
+                }
+            }
             print("🚀 selectedProfileID:", profileID)
 
             guard let profile = try await ProfileManager.get(profileID) else {
@@ -365,6 +375,7 @@ public class ExtensionProfile: ObservableObject {
         #if os(iOS)
             options["profileID"] = NSNumber(value: await SharedPreferences.selectedProfileID.get())
             options["autoRecoveryEnabled"] = NSNumber(value: await SharedPreferences.autoRecoveryEnabled.get())
+            options["autoBestServer"] = NSNumber(value: await SharedPreferences.autoBestServer.get())
             options["autoRecoveryManualToken"] = NSString(string: await SharedPreferences.autoRecoveryManualToken.get())
             options["configCheckMode"] = NSNumber(value: configOverride != nil)
         #endif

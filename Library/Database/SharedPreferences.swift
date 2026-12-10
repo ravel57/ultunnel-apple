@@ -29,6 +29,16 @@ public enum SharedPreferences {
         }
     #endif
 
+    // Application settings (ported from desktop)
+    public static let connectOnLaunch = Preference<Bool>("connect_on_launch", defaultValue: false)
+    public static let autoBestServer = Preference<Bool>("auto_best_server", defaultValue: false)
+    public static let profileRanking = Preference<[String]>("profile_ranking", defaultValue: [])
+    public static let eventNotifications = Preference<Bool>("event_notifications", defaultValue: true)
+    public static let subscriptionAutoUpdate = Preference<Bool>("subscription_auto_update", defaultValue: true)
+    public static let subscriptionUpdateHours = Preference<Int>("subscription_update_hours", defaultValue: 6)
+    public static let subscriptionUpdatedAt = Preference<Int64>("subscription_updated_at", defaultValue: 0)
+    public static let subscriptionAccessKey = Preference<String>("subscription_access_key", defaultValue: "")
+
     public static let serverSplitRoutingEnabled = Preference<Bool>("server_split_routing_enabled", defaultValue: true)
     public static let serverSplitRoutingSendStats = Preference<Bool>("server_split_routing_send_stats", defaultValue: false)
     public static let serverSplitRoutingOnlyMyDomains = Preference<Bool>("server_split_routing_only_my_domains", defaultValue: false)

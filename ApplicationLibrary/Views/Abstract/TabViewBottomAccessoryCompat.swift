@@ -25,14 +25,7 @@ private struct TabViewBottomAccessoryContainer<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity)
-            .frame(height: TabViewBottomAccessoryMetrics.height)
-            .background(
-                .bar,
-                in: RoundedRectangle(
-                    cornerRadius: TabViewBottomAccessoryMetrics.cornerRadius,
-                    style: .continuous
-                )
-            )
+            .frame(minHeight: TabViewBottomAccessoryMetrics.height)
             .padding(.horizontal, TabViewBottomAccessoryMetrics.horizontalPadding)
             .padding(.top, TabViewBottomAccessoryMetrics.topPadding)
             .padding(.bottom, TabViewBottomAccessoryMetrics.bottomPadding)

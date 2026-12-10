@@ -54,34 +54,40 @@ public struct NavigationButtonsView: View {
         }
     #else
         private var iOSBody: some View {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 if showConnectionsButton {
-                    Divider()
-                    Text(verbatim: "\(connectionsCount)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
                     Button {
                         onConnectionsTap()
                     } label: {
-                        Label("Connections", systemImage: "list.bullet.rectangle.portrait.fill")
+                        HStack(spacing: 4) {
+                            Text(verbatim: "\(connectionsCount)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                                .fixedSize()
+                            Image(systemName: "list.bullet.rectangle.portrait.fill")
+                                .foregroundStyle(.primary)
+                        }
                     }
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(.primary)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Connections")
                 }
                 if showGroupsButton {
-                    Divider()
-                    Text(verbatim: "\(groupsCount)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
                     Button {
                         onGroupsTap()
                     } label: {
-                        Label("Groups", systemImage: "rectangle.3.group.fill")
+                        HStack(spacing: 4) {
+                            Text(verbatim: "\(groupsCount)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                                .fixedSize()
+                            Image(systemName: "rectangle.3.group.fill")
+                                .foregroundStyle(.primary)
+                        }
                     }
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(.primary)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Groups")
                 }
             }
         }

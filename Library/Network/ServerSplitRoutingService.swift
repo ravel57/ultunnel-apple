@@ -142,9 +142,13 @@ public enum ServerSplitRoutingService {
         if !injected.isEmpty, !hasSniff, !tunTags.isEmpty {
             rules.insert(["inbound": tunTags, "action": "sniff"], at: 0)
         }
-        // Правила сервера идут после sniff/hijack-dns и перед остальными.
+        // Правила сервера не должны обходить общий запрет IPv6 в штатном профиле.
         var index = 0
-        while index < rules.count, ["sniff", "hijack-dns"].contains(rules[index]["action"] as? String ?? "") {
+        while index < rules.count {
+            let rule = rules[index]
+            let action = rule["action"] as? String ?? ""
+            let blocksIPv6 = action == "reject" && rule.count == 2 && rule["ip_version"] as? Int == 6
+            guard ["sniff", "hijack-dns"].contains(action) || blocksIPv6 else { break }
             index += 1
         }
         rules.insert(contentsOf: injected, at: index)

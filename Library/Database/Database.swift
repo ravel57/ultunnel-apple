@@ -33,6 +33,16 @@ enum Database {
             migrator.registerMigration("fix_cellular_typo") { db in
                 try db.execute(sql: "UPDATE preferences SET name = 'exclude_cellular_services' WHERE name = 'exclude_celluar_services'")
             }
+            migrator.registerMigration("add_subscription_url") { db in
+                try db.alter(table: "profiles") { t in
+                    t.add(column: "subscriptionURL", .text)
+                }
+            }
+            migrator.registerMigration("add_speedtest_base_url") { db in
+                try db.alter(table: "profiles") { t in
+                    t.add(column: "speedtestBaseURL", .text)
+                }
+            }
             try migrator.migrate(database)
             return database
         } catch {

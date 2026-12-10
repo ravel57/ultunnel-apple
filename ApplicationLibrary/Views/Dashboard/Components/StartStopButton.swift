@@ -14,7 +14,7 @@ public struct StartStopButton: View {
     public var body: some View {
         Group {
             if let profile = environments.extensionProfile {
-                ToggleConnectionButton(showsRuntimeDuration: showsRuntimeDuration)
+                ToggleConnectionButton(checker: environments.profileChecker, showsRuntimeDuration: showsRuntimeDuration)
                     .environmentObject(profile)
             } else {
                 Button {} label: {
@@ -37,6 +37,7 @@ public struct StartStopButton: View {
     }
 
     private struct ToggleConnectionButton: View {
+        @ObservedObject var checker: ProfileChecker
         @EnvironmentObject private var environments: ExtensionEnvironments
         @EnvironmentObject private var profile: ExtensionProfile
         @State private var alert: AlertState?
@@ -110,7 +111,7 @@ public struct StartStopButton: View {
             #else
                 .labelStyle(.iconOnly)
             #endif
-                .disabled(!profile.status.isEnabled)
+                .disabled(!profile.status.isEnabled || checker.checking)
                 .alert($alert)
                 .onReceive(timer) { _ in
                     guard !Variant.screenshotMode else { return }
@@ -164,6 +165,7 @@ public struct StartStopButton: View {
         }
 
         private nonisolated func switchProfile(_ isEnabled: Bool) async {
+            guard await !checker.checking else { return }
             do {
                 if isEnabled {
                     await MainActor.run { isStarting = true }

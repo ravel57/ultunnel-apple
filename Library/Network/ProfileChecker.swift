@@ -24,7 +24,54 @@ public final class ProfileChecker: ObservableObject {
     @Published public private(set) var checking = false
     @Published public private(set) var results: [Int64: ProfileConfigCheckStatus] = [:]
 
-    public init() {}
+    @Published public private(set) var measurements: [String: ServerMeasurement] = [:]
+    @Published public private(set) var phases: [Int64: String] = [:]
+    @Published public private(set) var restorationError: String?
+    private var cancellation = MeasurementCancellation()
+    private var currentProfiles: [ProfilePreview] = []
+    private static let storageKey = "server_rating_results"
+
+    public init() {
+        if let data = UserDefaults.standard.data(forKey: Self.storageKey),
+           let stored = try? JSONDecoder().decode([String: ServerMeasurement].self, from: data) { measurements = stored }
+    }
+
+    public func start(profiles: [ProfilePreview], extensionProfile: ExtensionProfile?, full: Bool) {
+        Task { await check(profiles: profiles, extensionProfile: extensionProfile, full: full) }
+    }
+
+    public func cancel() { cancellation.cancel() }
+
+    public func ranked(_ profiles: [ProfilePreview]) -> [ProfilePreview] {
+        guard profiles.contains(where: { measurements[$0.name]?.score != nil }) else { return profiles }
+        return profiles.enumerated().sorted { lhs, rhs in
+            let x = measurements[lhs.element.name], y = measurements[rhs.element.name]
+            let a = x?.score, b = y?.score
+            let ca = a != nil ? 0 : x?.failed == true ? 2 : 1
+            let cb = b != nil ? 0 : y?.failed == true ? 2 : 1
+            if ca != cb { return ca < cb }
+            if a != nil, let sx = x?.speedMeasurementOrder, let sy = y?.speedMeasurementOrder, sx != sy {
+                return sx < sy
+            }
+            if a != b { return (a ?? -1) > (b ?? -1) }
+            if a != nil, x?.pingMs != y?.pingMs { return (x?.pingMs ?? 0) < (y?.pingMs ?? 0) }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    public func rank(name: String) -> Int? {
+        let ranked = ranked(currentProfiles).filter { measurements[$0.name]?.score != nil }
+        return ranked.firstIndex(where: { $0.name == name }).map { $0 + 1 }
+    }
+
+    public func refresh(profiles: [ProfilePreview]) {
+        guard !checking else { return }
+        currentProfiles = profiles
+        results = Dictionary(uniqueKeysWithValues: profiles.compactMap { profile in
+            guard let measurement = measurements[profile.name] else { return nil }
+            return (profile.id, measurement.failed ? .failed(measurement.error ?? "Сервер недоступен") : .success(measurement.ip ?? ""))
+        })
+    }
 
     public var successCount: Int {
         results.values.filter { if case .success = $0 { return true } else { return false } }.count
@@ -34,10 +81,35 @@ public final class ProfileChecker: ObservableObject {
         results.values.filter { if case .failed = $0 { return true } else { return false } }.count
     }
 
-    public func check(profiles: [ProfilePreview], extensionProfile: ExtensionProfile?) async {
+    public func check(profiles: [ProfilePreview], extensionProfile: ExtensionProfile?, full: Bool = false) async {
         guard !checking else { return }
         checking = true
-        defer { checking = false }
+        cancellation = MeasurementCancellation()
+        restorationError = nil
+        currentProfiles = profiles
+        defer {
+            for profile in profiles {
+                if case .checking = results[profile.id] {
+                    if let old = measurements[profile.name] {
+                        results[profile.id] = old.failed ? .failed(old.error ?? "Сервер недоступен") : .success(old.ip ?? "")
+                    } else { results[profile.id] = nil }
+                }
+                if case let .failed(message) = results[profile.id] {
+                    var item = measurements[profile.name] ?? ServerMeasurement(name: profile.name)
+                    item.failed = true; item.error = message; item.measuredAt = Date()
+                    measurements[profile.name] = item
+                }
+            }
+            if let data = try? JSONEncoder().encode(measurements) { UserDefaults.standard.set(data, forKey: Self.storageKey) }
+            let rankedNames = self.ranked(profiles)
+                .filter { self.measurements[$0.name]?.failed != true }
+                .map(\.name)
+            Task {
+                await SharedPreferences.profileRanking.set(rankedNames)
+            }
+            phases = [:]
+            checking = false
+        }
 
         results = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, .checking) })
 
@@ -45,6 +117,7 @@ public final class ProfileChecker: ObservableObject {
         var entries: [Entry] = []
         var nextPort = Self.firstPort
         for profile in profiles {
+            if cancellation.cancelled { return }
             do {
                 let content = try await profile.origin.readAsync()
                 let port = try Self.availablePort(from: nextPort)
@@ -69,6 +142,7 @@ public final class ProfileChecker: ObservableObject {
             return
         }
 
+        if cancellation.cancelled { return }
         guard let extensionProfile else {
             for entry in entries {
                 results[entry.id] = .failed("VPN-расширение недоступно")
@@ -90,22 +164,88 @@ public final class ProfileChecker: ObservableObject {
             return
         }
 
-        // 3. Все запросы идут одновременно, у каждого свой дедлайн.
-        await withTaskGroup(of: (Int64, ProfileConfigCheckStatus).self) { group in
+        // Ping/IP in parallel; bandwidth tests run one at a time on the shared connection.
+        await withTaskGroup(of: (Int64, ServerMeasurement?, String?).self) { group in
             for entry in entries {
+                let name = profiles.first(where: { $0.id == entry.id })!.name
+                let previous = measurements[name]
+                let cancellation = cancellation
+                phases[entry.id] = "Пинг…"
                 group.addTask {
-                    let status: ProfileConfigCheckStatus
                     do {
+                        var item = previous ?? ServerMeasurement(name: name)
                         let ip = try await Self.requestIP(proxyPort: entry.port)
-                        status = .success("Работает, IP: \(ip)")
-                    } catch {
-                        status = .failed(error.localizedDescription)
-                    }
-                    return (entry.id, status)
+                        let ping = try await Self.measurePing(port: entry.port, cancellation: cancellation)
+                        item.ip = ip; item.pingMs = ping.ping; item.jitterMs = ping.jitter; item.connectMs = ping.connect
+                        item.failed = false; item.error = nil; item.measuredAt = Date()
+                        if let geo = try? await Self.lookupGeo(port: entry.port), geo.ip == ip {
+                            item.country = geo.country; item.city = geo.city
+                        } else if previous?.ip != ip { item.country = nil; item.city = nil }
+                        return (entry.id, item, nil)
+                    } catch { return (entry.id, nil, cancellation.cancelled ? nil : error.localizedDescription) }
                 }
             }
-            for await (id, status) in group {
-                results[id] = status
+            for await (id, measurement, error) in group {
+                phases[id] = nil
+                if let measurement {
+                    measurements[measurement.name] = measurement
+                    results[id] = .success(measurement.ip ?? "")
+                    if full { phases[id] = "Ожидание замера скорости…" }
+                } else if let error {
+                    results[id] = .failed(error)
+                    if let profile = profiles.first(where: { $0.id == id }) {
+                        var item = measurements[profile.name] ?? ServerMeasurement(name: profile.name)
+                        item.failed = true; item.error = error; item.measuredAt = Date()
+                        measurements[profile.name] = item
+                    }
+                }
+                // Cancellation leaves the previous measurement intact.
+            }
+        }
+        if full {
+            let namesByID = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0.name) })
+            let panelSnis = IperfSessionEndpoint.siblingSnis(entries.map { (namesByID[$0.id]!, IperfSessionEndpoint.sni(in: $0.config)) })
+            let queue = entries.filter { entry in
+                if case .success = results[entry.id] { return true }; return false
+            }.sorted { a, b in
+                let an = profiles.first(where: { $0.id == a.id })!.name
+                let bn = profiles.first(where: { $0.id == b.id })!.name
+                return (measurements[an]?.pingMs ?? Int.max) < (measurements[bn]?.pingMs ?? Int.max)
+            }
+            for entry in queue {
+                if cancellation.cancelled { break }
+                let name = profiles.first(where: { $0.id == entry.id })!.name
+                guard var item = measurements[name] else { continue }
+                item.downloadMbps = nil; item.uploadMbps = nil; item.speedError = nil
+                let profile = profiles.first { $0.id == entry.id }!
+                for reverse in [true, false] {
+                    if cancellation.cancelled { break }
+                    phases[entry.id] = reverse ? "Загрузка…" : "Отдача…"
+                    let cancellation = cancellation
+                    do {
+                        let url = try IperfSessionEndpoint.resolve(baseURL: profile.speedtestBaseURL, subscriptionURL: profile.subscriptionURL ?? profile.remoteURL, sni: IperfSessionEndpoint.sni(in: entry.config) ?? panelSnis[IperfSessionEndpoint.serverKey(profile.name)])
+                        let opened = try await IperfSessionAPI.open(port: entry.port, url: url, cancellation: cancellation)
+                        let speed = try await Task.detached {
+                            try IperfClient.run(port: entry.port, host: opened.session.host, targetPort: opened.session.port,
+                                                expiresAt: opened.expiresAt, reverse: reverse, cancellation: cancellation) { [weak self] mbps in
+                                Task { @MainActor [weak self] in
+                                    self?.phases[entry.id] = String(format: "%@ %.1f Мбит/с…", reverse ? "↓" : "↑", mbps)
+                                }
+                            }
+                        }.value
+                        if reverse { item.downloadMbps = speed } else { item.uploadMbps = speed }
+                    } catch {
+                        if !cancellation.cancelled { item.speedError = error.localizedDescription }
+                        if reverse { break }
+                    }
+                }
+                if cancellation.cancelled, item.downloadMbps == nil {
+                    phases[entry.id] = nil
+                    continue
+                }
+                item.speedMeasuredAt = Date()
+                measurements[name] = item
+                phases[entry.id] = nil
             }
         }
 
@@ -114,13 +254,11 @@ public final class ProfileChecker: ObservableObject {
     }
 
     private func finish(_ extensionProfile: ExtensionProfile, entries: [Entry], restoreVPN: Bool) async {
-        try? await Self.stopAndWait(extensionProfile)
-        if let port = entries.first?.port {
-            try? await Self.waitForPort(port, open: false, timeout: Self.stopTimeout)
-        }
-        if restoreVPN {
-            try? await extensionProfile.start()
-        }
+        do {
+            try await Self.stopAndWait(extensionProfile)
+            if let port = entries.first?.port { try await Self.waitForPort(port, open: false, timeout: Self.stopTimeout) }
+            if restoreVPN { try await extensionProfile.start() }
+        } catch { restorationError = "Не удалось восстановить VPN: \(error.localizedDescription)" }
     }
 
     // MARK: - Config
@@ -367,6 +505,51 @@ public final class ProfileChecker: ObservableObject {
             guard let first = try await group.next() else { throw checkError("Нет ответа за 10 с") }
             return first
         }
+    }
+
+    private nonisolated static func session(port: Int32, delegate: URLSessionTaskDelegate? = nil) -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        configuration.timeoutIntervalForRequest = 5
+        configuration.timeoutIntervalForResource = 5
+        configuration.connectionProxyDictionary = [
+            "HTTPEnable": 1, "HTTPProxy": "127.0.0.1", "HTTPPort": Int(port),
+            "HTTPSEnable": 1, "HTTPSProxy": "127.0.0.1", "HTTPSPort": Int(port),
+        ]
+        return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+    }
+
+    private nonisolated static func measurePing(port: Int32, cancellation: MeasurementCancellation) async throws -> (ping: Int, jitter: Int, connect: Int) {
+        let session = session(port: port)
+        defer { session.invalidateAndCancel() }
+        var lastError: Error = checkError("Нет ответа")
+        for url in ["https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204"] {
+            do {
+                var samples: [Int] = []
+                var connect = 0
+                for i in 0..<6 {
+                    if cancellation.cancelled { throw CancellationError() }
+                    let start = ProcessInfo.processInfo.systemUptime
+                    var request = URLRequest(url: URL(string: url)!)
+                    request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+                    let (_, response) = try await session.data(for: request)
+                    guard let http = response as? HTTPURLResponse, (200..<400).contains(http.statusCode) else { throw checkError("Ошибка HTTP пинга") }
+                    let ms = Int(((ProcessInfo.processInfo.systemUptime - start) * 1000).rounded())
+                    if i == 0 { connect = ms } else { samples.append(ms) }
+                }
+                let jitter = zip(samples, samples.dropFirst()).reduce(0) { $0 + abs($1.0 - $1.1) } / 4
+                return (samples.sorted()[2], jitter, connect)
+            } catch { if cancellation.cancelled { throw error }; lastError = error }
+        }
+        throw lastError
+    }
+
+    private nonisolated static func lookupGeo(port: Int32) async throws -> (ip: String?, country: String?, city: String?) {
+        let session = session(port: port)
+        defer { session.invalidateAndCancel() }
+        let (data, _) = try await session.data(from: URL(string: "https://ipinfo.io/json")!)
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return (json?["ip"] as? String, json?["country"] as? String, json?["city"] as? String)
     }
 
     private nonisolated static func checkError(_ message: String) -> NSError {

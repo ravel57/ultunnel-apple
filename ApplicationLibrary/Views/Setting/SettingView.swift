@@ -205,7 +205,7 @@ public struct SettingView: View {
             #if os(macOS)
             let tabs: [Tabs] = [.core, .packetTunnel, .onDemandRules, .serverSplitRouting, .sponsors]
             #else
-            let tabs: [Tabs] = [.core, .packetTunnel, .onDemandRules, .serverSplitRouting]
+            let tabs: [Tabs] = [.app, .core, .packetTunnel, .onDemandRules, .serverSplitRouting]
             #endif
 
             ForEach(tabs) { it in
@@ -219,18 +219,15 @@ public struct SettingView: View {
         #endif
     }
 
-    @ViewBuilder
     private var accessKeyTextField: some View {
-        #if os(tvOS)
         TextField("Enter your access key", text: $accessKey)
+            #if !os(macOS)
             .textInputAutocapitalization(.never)
-            .disableAutocorrection(true)
-        #else
-        TextField("Enter your access key", text: $accessKey)
-            .textFieldStyle(RoundedBorderTextFieldStyle())
-            .textInputAutocapitalization(.never)
-            .disableAutocorrection(true)
-        #endif
+            #endif
+            .autocorrectionDisabled()
+            #if os(iOS)
+            .submitLabel(.done)
+            #endif
     }
 
     #if !os(macOS)

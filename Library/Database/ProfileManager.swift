@@ -241,7 +241,9 @@ public enum ProfileManager {
                     name: config.name,
                     order: try await nextOrder(),
                     type: .local,
-                    path: configFile.path
+                    path: configFile.path,
+                    subscriptionURL: config.subscriptionUrl,
+                    speedtestBaseURL: config.speedtestBaseUrl
                 )
 
                 try await createProfileFile(profile: profile, jsonData: config.content)
@@ -253,18 +255,52 @@ public enum ProfileManager {
                 await SharedPreferences.selectedProfileID.set(id)
                 print("✅ Selected profile ID: \(id)")
             }
+            await SharedPreferences.subscriptionUpdatedAt.set(Int64(Date().timeIntervalSince1970))
+            await SharedPreferences.subscriptionAccessKey.set(trimmedAccessKey)
         } catch {
             print("❌ Ошибка при обновлении профилей: \(error.localizedDescription)")
         }
     }
 
+    public static let subscriptionIntervals: [Int] = [1, 3, 6, 12, 24]
+
+    @discardableResult
+    public static func refreshSubscriptionIfNeeded(accessKey: String? = nil) async -> Bool {
+        guard await SharedPreferences.subscriptionAutoUpdate.get() else {
+            return false
+        }
+        let key: String
+        if let accessKey, !accessKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            key = accessKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            key = await SharedPreferences.subscriptionAccessKey.get().trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard !key.isEmpty else {
+            return false
+        }
+        let hours = max(1, min(168, await SharedPreferences.subscriptionUpdateHours.get()))
+        let lastUpdated = await SharedPreferences.subscriptionUpdatedAt.get()
+        let now = Int64(Date().timeIntervalSince1970)
+        if lastUpdated > 0, now - lastUpdated < Int64(hours) * 3600 {
+            return false
+        }
+        let before = lastUpdated
+        await reload(accessKey: key)
+        let after = await SharedPreferences.subscriptionUpdatedAt.get()
+        return after > before
+    }
+
     public struct ConfigFileFromServer {
         public let content: String
         public let name: String
+        public let subscriptionUrl: String?
+        public let speedtestBaseUrl: String?
 
-        public init(content: String, name: String) {
+        public init(content: String, name: String, subscriptionUrl: String? = nil, speedtestBaseUrl: String? = nil) {
             self.content = content
             self.name = name
+            self.subscriptionUrl = subscriptionUrl
+            self.speedtestBaseUrl = speedtestBaseUrl
         }
     }
 
@@ -314,7 +350,9 @@ public enum ProfileManager {
 
                 let config = ConfigFileFromServer(
                     content: cleanedJson,
-                    name: "\(serverName)-\(outboundType)"
+                    name: "\(serverName)-\(outboundType)",
+                    subscriptionUrl: jsonDict["subscriptionUrl"] as? String,
+                    speedtestBaseUrl: jsonDict["speedtestBaseUrl"] as? String
                 )
 
                 parsedConfigs.append(config)

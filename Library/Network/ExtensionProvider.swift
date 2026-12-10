@@ -452,7 +452,7 @@ open class ExtensionProvider: NEPacketTunnelProvider {
             throw ExtensionStartupError("(packet-tunnel) error: missing configContent in tunnel options")
         }
 
-        let configContent = await ServerSplitRoutingService.apply(to: originalConfigContent)
+        var configContent = await ServerSplitRoutingService.apply(to: originalConfigContent)
         NSLog("🚇 configContent length: %d", configContent.count)
 
         let options = LibboxOverrideOptions()
@@ -464,9 +464,23 @@ open class ExtensionProvider: NEPacketTunnelProvider {
             let savedManualToken = await SharedPreferences.autoRecoveryManualToken.get()
             let checkMode = (tunnelOptions?["configCheckMode"] as? NSNumber)?.boolValue ?? false
             let enabled = (tunnelOptions?["autoRecoveryEnabled"] as? NSNumber)?.boolValue ?? savedEnabled
-            let profileID = (tunnelOptions?["profileID"] as? NSNumber)?.int64Value ?? savedProfileID
+            let autoBest = (tunnelOptions?["autoBestServer"] as? NSNumber)?.boolValue ?? (await SharedPreferences.autoBestServer.get())
+            var profileID = (tunnelOptions?["profileID"] as? NSNumber)?.int64Value ?? savedProfileID
             let manualToken = tunnelOptions?["autoRecoveryManualToken"] as? String ?? savedManualToken
-            writeMessage("(auto-recovery) configuration: enabled=\(enabled) checkMode=\(checkMode) profile=\(profileID)")
+            writeMessage("(auto-recovery) configuration: enabled=\(enabled) autoBest=\(autoBest) checkMode=\(checkMode) profile=\(profileID)")
+            if autoBest, !checkMode {
+                writeMessage("(auto-best) checking profiles over HTTPS in rating order")
+                guard let selected = await connectionRecovery.findStartupProfile(allowed: {
+                    self.recoveryRuntimeLock.withLock { !self.tunnelStopping }
+                }) else {
+                    throw ExtensionStartupError(String(localized: "No VPN profile passed the HTTPS check."))
+                }
+                profileID = selected.profileID
+                configContent = await ServerSplitRoutingService.apply(to: selected.raw)
+                runtimeContent = configContent
+                await SharedPreferences.selectedProfileID.set(selected.profileID)
+                writeMessage("(auto-best) selected working profile \(selected.profileID)")
+            }
             var recoveryPort: Int32?
             if enabled, !checkMode, profileID >= 0 {
                 do {

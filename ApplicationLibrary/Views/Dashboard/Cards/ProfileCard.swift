@@ -34,9 +34,14 @@ public struct ProfileCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 headerView
                 profileSelectorView
+                if let profile = selectedProfile {
+                    ProfileCheckStatusLine(profileID: profile.id, profileName: profile.name)
+                }
             }
         }
         .disabled(viewModel.isUpdating)
+        .onAppear { environments.profileChecker.refresh(profiles: profileList) }
+        .onChangeCompat(of: profileList) { profiles in environments.profileChecker.refresh(profiles: profiles) }
         #if os(tvOS)
             .navigationDestination(isPresented: $viewModel.showNewProfile) {
                 NewProfileMenuView()
