@@ -442,7 +442,7 @@ public enum ProfileManager {
 
     public nonisolated static func checkProfileConfig(_ profileID: Int64) async throws -> String {
         guard let profile = try await get(profileID) else {
-            throw configCheckError("Профиль не найден")
+            throw configCheckError(String(localized: "Profile not found"))
         }
 
         let configContent = try await profile.readAsync()
@@ -451,21 +451,21 @@ public enum ProfileManager {
 
     private static func checkConfigContent(_ configContent: String) async throws -> String {
         guard let data = configContent.data(using: .utf8) else {
-            throw configCheckError("Конфиг не удалось прочитать как UTF-8")
+            throw configCheckError(String(localized: "Failed to read config as UTF-8"))
         }
 
         let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
 
         guard let json = object as? [String: Any] else {
-            throw configCheckError("Корневой элемент конфига должен быть JSON-объектом")
+            throw configCheckError(String(localized: "Config root must be a JSON object"))
         }
 
         guard let outbounds = json["outbounds"] as? [[String: Any]], !outbounds.isEmpty else {
-            throw configCheckError("В конфиге нет секции outbounds")
+            throw configCheckError(String(localized: "Config has no outbounds section"))
         }
 
         guard let endpoint = firstCheckableOutbound(from: outbounds) else {
-            throw configCheckError("Не найден outbound с server и server_port")
+            throw configCheckError(String(localized: "No outbound with server and server_port found"))
         }
 
         try await checkTCPConnection(
@@ -548,7 +548,7 @@ public enum ProfileManager {
         timeout: TimeInterval
     ) async throws {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
-            throw configCheckError("Некорректный порт: \(port)")
+            throw configCheckError(String(localized: "Invalid port: \(Int(port))"))
         }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -580,10 +580,10 @@ public enum ProfileManager {
                     finishSuccess()
 
                 case .failed(let nwError):
-                    finishFailure("Нет подключения к \(host):\(port). \(nwError.localizedDescription)")
+                    finishFailure(String(localized: "Cannot connect to \(host):\(Int(port)). \(nwError.localizedDescription)"))
 
                 case .waiting(let nwError):
-                    finishFailure("Ожидание подключения к \(host):\(port). \(nwError.localizedDescription)")
+                    finishFailure(String(localized: "Waiting to connect to \(host):\(Int(port)). \(nwError.localizedDescription)"))
 
                 case .cancelled:
                     break
@@ -597,7 +597,7 @@ public enum ProfileManager {
             connection.start(queue: queue)
 
             queue.asyncAfter(deadline: .now() + timeout) {
-                finishFailure("Таймаут подключения к \(host):\(port)")
+                finishFailure(String(localized: "Connection to \(host):\(Int(port)) timed out"))
             }
         }
     }

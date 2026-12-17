@@ -36,8 +36,8 @@ public final class ProfileChecker: ObservableObject {
            let stored = try? JSONDecoder().decode([String: ServerMeasurement].self, from: data) { measurements = stored }
     }
 
-    public func start(profiles: [ProfilePreview], extensionProfile: ExtensionProfile?, full: Bool) {
-        Task { await check(profiles: profiles, extensionProfile: extensionProfile, full: full) }
+    public func start(profiles: [ProfilePreview], extensionProfile: ExtensionProfile?, full: Bool, selectedIDs: Set<Int64>? = nil) {
+        Task { await check(profiles: profiles, extensionProfile: extensionProfile, full: full, selectedIDs: selectedIDs) }
     }
 
     public func cancel() { cancellation.cancel() }
@@ -69,7 +69,7 @@ public final class ProfileChecker: ObservableObject {
         currentProfiles = profiles
         results = Dictionary(uniqueKeysWithValues: profiles.compactMap { profile in
             guard let measurement = measurements[profile.name] else { return nil }
-            return (profile.id, measurement.failed ? .failed(measurement.error ?? "Сервер недоступен") : .success(measurement.ip ?? ""))
+            return (profile.id, measurement.failed ? .failed(measurement.error ?? String(localized: "Server unavailable")) : .success(measurement.ip ?? ""))
         })
     }
 
@@ -81,17 +81,19 @@ public final class ProfileChecker: ObservableObject {
         results.values.filter { if case .failed = $0 { return true } else { return false } }.count
     }
 
-    public func check(profiles: [ProfilePreview], extensionProfile: ExtensionProfile?, full: Bool = false) async {
+    public func check(profiles: [ProfilePreview], extensionProfile: ExtensionProfile?, full: Bool = false, selectedIDs: Set<Int64>? = nil) async {
         guard !checking else { return }
+        let targetProfiles = selectedIDs.map { ids in profiles.filter { ids.contains($0.id) } } ?? profiles
+        guard !targetProfiles.isEmpty else { return }
         checking = true
         cancellation = MeasurementCancellation()
         restorationError = nil
         currentProfiles = profiles
         defer {
-            for profile in profiles {
+            for profile in targetProfiles {
                 if case .checking = results[profile.id] {
                     if let old = measurements[profile.name] {
-                        results[profile.id] = old.failed ? .failed(old.error ?? "Сервер недоступен") : .success(old.ip ?? "")
+                        results[profile.id] = old.failed ? .failed(old.error ?? String(localized: "Server unavailable")) : .success(old.ip ?? "")
                     } else { results[profile.id] = nil }
                 }
                 if case let .failed(message) = results[profile.id] {
@@ -111,12 +113,18 @@ public final class ProfileChecker: ObservableObject {
             checking = false
         }
 
-        results = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, .checking) })
+        if selectedIDs == nil {
+            results = Dictionary(uniqueKeysWithValues: targetProfiles.map { ($0.id, .checking) })
+        } else {
+            for profile in targetProfiles {
+                results[profile.id] = .checking
+            }
+        }
 
         // 1. Сборка общего конфига; профили с ошибкой сразу помечаются как неработающие.
         var entries: [Entry] = []
         var nextPort = Self.firstPort
-        for profile in profiles {
+        for profile in targetProfiles {
             if cancellation.cancelled { return }
             do {
                 let content = try await profile.origin.readAsync()
@@ -145,7 +153,7 @@ public final class ProfileChecker: ObservableObject {
         if cancellation.cancelled { return }
         guard let extensionProfile else {
             for entry in entries {
-                results[entry.id] = .failed("VPN-расширение недоступно")
+                results[entry.id] = .failed(String(localized: "VPN extension unavailable"))
             }
             return
         }
@@ -170,7 +178,7 @@ public final class ProfileChecker: ObservableObject {
                 let name = profiles.first(where: { $0.id == entry.id })!.name
                 let previous = measurements[name]
                 let cancellation = cancellation
-                phases[entry.id] = "Пинг…"
+                phases[entry.id] = String(localized: "Pinging…")
                 group.addTask {
                     do {
                         var item = previous ?? ServerMeasurement(name: name)
@@ -190,7 +198,7 @@ public final class ProfileChecker: ObservableObject {
                 if let measurement {
                     measurements[measurement.name] = measurement
                     results[id] = .success(measurement.ip ?? "")
-                    if full { phases[id] = "Ожидание замера скорости…" }
+                    if full { phases[id] = String(localized: "Waiting for speed test…") }
                 } else if let error {
                     results[id] = .failed(error)
                     if let profile = profiles.first(where: { $0.id == id }) {
@@ -204,7 +212,17 @@ public final class ProfileChecker: ObservableObject {
         }
         if full {
             let namesByID = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0.name) })
-            let panelSnis = IperfSessionEndpoint.siblingSnis(entries.map { (namesByID[$0.id]!, IperfSessionEndpoint.sni(in: $0.config)) })
+            var sniPairs: [(String, String?)] = entries.map { (namesByID[$0.id]!, IperfSessionEndpoint.sni(in: $0.config)) }
+            if selectedIDs != nil {
+                let entryIDs = Set(entries.map(\.id))
+                for sibling in profiles where !entryIDs.contains(sibling.id) {
+                    if let content = try? await sibling.origin.readAsync(),
+                       let parsed = try? Self.parse(content) {
+                        sniPairs.append((sibling.name, IperfSessionEndpoint.sni(in: parsed)))
+                    }
+                }
+            }
+            let panelSnis = IperfSessionEndpoint.siblingSnis(sniPairs)
             let queue = entries.filter { entry in
                 if case .success = results[entry.id] { return true }; return false
             }.sorted { a, b in
@@ -220,7 +238,7 @@ public final class ProfileChecker: ObservableObject {
                 let profile = profiles.first { $0.id == entry.id }!
                 for reverse in [true, false] {
                     if cancellation.cancelled { break }
-                    phases[entry.id] = reverse ? "Загрузка…" : "Отдача…"
+                    phases[entry.id] = reverse ? String(localized: "Downloading…") : String(localized: "Uploading…")
                     let cancellation = cancellation
                     do {
                         let url = try IperfSessionEndpoint.resolve(baseURL: profile.speedtestBaseURL, subscriptionURL: profile.subscriptionURL ?? profile.remoteURL, sni: IperfSessionEndpoint.sni(in: entry.config) ?? panelSnis[IperfSessionEndpoint.serverKey(profile.name)])
@@ -229,7 +247,7 @@ public final class ProfileChecker: ObservableObject {
                             try IperfClient.run(port: entry.port, host: opened.session.host, targetPort: opened.session.port,
                                                 expiresAt: opened.expiresAt, reverse: reverse, cancellation: cancellation) { [weak self] mbps in
                                 Task { @MainActor [weak self] in
-                                    self?.phases[entry.id] = String(format: "%@ %.1f Мбит/с…", reverse ? "↓" : "↑", mbps)
+                                    self?.phases[entry.id] = String(format: String(localized: "%@ %.1f Mbps…"), reverse ? "↓" : "↑", mbps)
                                 }
                             }
                         }.value
@@ -258,7 +276,7 @@ public final class ProfileChecker: ObservableObject {
             try await Self.stopAndWait(extensionProfile)
             if let port = entries.first?.port { try await Self.waitForPort(port, open: false, timeout: Self.stopTimeout) }
             if restoreVPN { try await extensionProfile.start() }
-        } catch { restorationError = "Не удалось восстановить VPN: \(error.localizedDescription)" }
+        } catch { restorationError = String(localized: "Failed to restore VPN: \(error.localizedDescription)") }
     }
 
     // MARK: - Config
@@ -273,7 +291,7 @@ public final class ProfileChecker: ObservableObject {
         guard let data = content.data(using: .utf8),
               let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
-            throw checkError("Корневой элемент конфига должен быть JSON-объектом")
+            throw checkError(String(localized: "Config root must be a JSON object"))
         }
         return object
     }
@@ -311,7 +329,7 @@ public final class ProfileChecker: ObservableObject {
                 for (index, value) in items.enumerated() {
                     var item = value
                     let tag = item["tag"] as? String ?? "\(section)-\(index)"
-                    guard nodes[tag] == nil else { throw checkError("Повторяется тег \(tag)") }
+                    guard nodes[tag] == nil else { throw checkError(String(localized: "Duplicate tag \(tag)")) }
                     item["tag"] = tag
                     nodes[tag] = item
                 }
@@ -324,14 +342,14 @@ public final class ProfileChecker: ObservableObject {
                 ?? rawOutbounds.enumerated().first(where: { !["direct", "block", "dns"].contains($0.element["type"] as? String ?? "") })
                     .map { $0.element["tag"] as? String ?? "outbound-\($0.offset)" }
 
-            guard let main else { throw checkError("В профиле нет основного outbound/endpoint") }
+            guard let main else { throw checkError(String(localized: "Profile has no main outbound/endpoint")) }
             var active = Set<String>()
             var visited = Set<String>()
             var ordered: [String] = []
             func visit(_ tag: String) throws {
-                if active.contains(tag) { throw checkError("Циклическая зависимость \(tag)") }
+                if active.contains(tag) { throw checkError(String(localized: "Cyclic dependency \(tag)")) }
                 if visited.contains(tag) { return }
-                guard let item = nodes[tag] else { throw checkError("Не найдена зависимость \(tag)") }
+                guard let item = nodes[tag] else { throw checkError(String(localized: "Dependency not found \(tag)")) }
                 active.insert(tag)
                 for key in ["detour", "default"] {
                     if let dependency = item[key] as? String, !dependency.isEmpty { try visit(dependency) }
@@ -357,7 +375,7 @@ public final class ProfileChecker: ObservableObject {
                     if item["type"] as? String == "wireguard" {
                         let peers = item["peers"] as? [[String: Any]] ?? []
                         guard !peers.isEmpty, peers.allSatisfy({ !($0["address"] as? String ?? "").isEmpty && ($0["port"] as? Int ?? 0) > 0 })
-                        else { throw checkError("Нет адреса или порта peer WireGuard/AmneziaWG. Обновите конфиги") }
+                        else { throw checkError(String(localized: "Missing WireGuard/AmneziaWG peer address or port. Refresh configs")) }
                         item["system"] = false
                         item["listen_port"] = 0
                         item.removeValue(forKey: "name")
@@ -428,7 +446,7 @@ public final class ProfileChecker: ObservableObject {
             if isStopped(extensionProfile.status) { return }
             try await Task.sleep(nanoseconds: 200_000_000)
         }
-        throw checkError("Таймаут остановки VPN")
+        throw checkError(String(localized: "VPN stop timed out"))
     }
 
     private static func waitForPort(_ port: Int32, open: Bool, timeout: TimeInterval) async throws {
@@ -438,7 +456,7 @@ public final class ProfileChecker: ObservableObject {
             if isOpen == open { return }
             try await Task.sleep(nanoseconds: 200_000_000)
         }
-        throw checkError(open ? "Сервис проверки не запустился за \(Int(timeout)) с" : "Порт \(port) не закрылся")
+        throw checkError(open ? String(localized: "Check service did not start in \(Int(timeout)) s") : String(localized: "Port \(Int(port)) did not close"))
     }
 
     private nonisolated static func canConnect(port: Int32) -> Bool {
@@ -490,19 +508,19 @@ public final class ProfileChecker: ObservableObject {
             group.addTask {
                 let (data, response) = try await session.data(for: request)
                 guard let http = response as? HTTPURLResponse, (200 ... 299).contains(http.statusCode) else {
-                    throw checkError("ipinfo.io вернул HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
+                    throw checkError(String(localized: "ipinfo.io returned HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)"))
                 }
                 let ip = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                guard IPv4Address(ip) != nil || IPv6Address(ip) != nil else { throw checkError("Ответ не содержит IP-адрес") }
+                guard IPv4Address(ip) != nil || IPv6Address(ip) != nil else { throw checkError(String(localized: "Response does not contain an IP address")) }
                 return ip
             }
             group.addTask {
                 try await Task.sleep(nanoseconds: timeoutNs)
                 session.invalidateAndCancel()
-                throw checkError("Нет ответа за 10 с")
+                throw checkError(String(localized: "No response in 10 s"))
             }
             defer { group.cancelAll() }
-            guard let first = try await group.next() else { throw checkError("Нет ответа за 10 с") }
+            guard let first = try await group.next() else { throw checkError(String(localized: "No response in 10 s")) }
             return first
         }
     }
@@ -522,7 +540,7 @@ public final class ProfileChecker: ObservableObject {
     private nonisolated static func measurePing(port: Int32, cancellation: MeasurementCancellation) async throws -> (ping: Int, jitter: Int, connect: Int) {
         let session = session(port: port)
         defer { session.invalidateAndCancel() }
-        var lastError: Error = checkError("Нет ответа")
+        var lastError: Error = checkError(String(localized: "No response"))
         for url in ["https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204"] {
             do {
                 var samples: [Int] = []
@@ -533,7 +551,7 @@ public final class ProfileChecker: ObservableObject {
                     var request = URLRequest(url: URL(string: url)!)
                     request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
                     let (_, response) = try await session.data(for: request)
-                    guard let http = response as? HTTPURLResponse, (200..<400).contains(http.statusCode) else { throw checkError("Ошибка HTTP пинга") }
+                    guard let http = response as? HTTPURLResponse, (200..<400).contains(http.statusCode) else { throw checkError(String(localized: "HTTP ping error")) }
                     let ms = Int(((ProcessInfo.processInfo.systemUptime - start) * 1000).rounded())
                     if i == 0 { connect = ms } else { samples.append(ms) }
                 }

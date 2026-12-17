@@ -24,7 +24,7 @@ private final class IperfSocket: @unchecked Sendable {
         self.cancellation = cancellation
         self.deadline = deadline
         fd = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else { throw IperfClient.error("Не удалось открыть сокет") }
+        guard fd >= 0 else { throw IperfClient.error(String(localized: "Failed to open socket")) }
         var noSignal: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
         _ = fcntl(fd, F_SETFL, O_NONBLOCK)
@@ -36,18 +36,18 @@ private final class IperfSocket: @unchecked Sendable {
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         do {
-            guard result == 0 || errno == EINPROGRESS else { throw IperfClient.error("Локальный прокси недоступен") }
+            guard result == 0 || errno == EINPROGRESS else { throw IperfClient.error(String(localized: "Local proxy unavailable")) }
             try wait(Int16(POLLOUT))
             var socketError: Int32 = 0
             var length = socklen_t(MemoryLayout<Int32>.size)
             getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &length)
-            guard socketError == 0 else { throw IperfClient.error("Локальный прокси недоступен") }
+            guard socketError == 0 else { throw IperfClient.error(String(localized: "Local proxy unavailable")) }
             let authority = host.contains(":") ? "[\(host)]:\(targetPort)" : "\(host):\(targetPort)"
             try write(Data("CONNECT \(authority) HTTP/1.1\r\nHost: \(authority)\r\n\r\n".utf8))
             var header = Data()
             while !header.suffix(4).elementsEqual([13,10,13,10]), header.count < 8192 { header.append(try read(1)) }
             let response = String(decoding: header, as: UTF8.self)
-            guard response.hasPrefix("HTTP/1.1 200") || response.hasPrefix("HTTP/1.0 200") else { throw IperfClient.error("Не удалось подключиться к сессии iperf3") }
+            guard response.hasPrefix("HTTP/1.1 200") || response.hasPrefix("HTTP/1.0 200") else { throw IperfClient.error(String(localized: "Failed to connect to iperf3 session")) }
         } catch { Darwin.close(fd); fd = -1; throw error }
     }
     deinit { if fd >= 0 { Darwin.close(fd) } }
@@ -55,11 +55,11 @@ private final class IperfSocket: @unchecked Sendable {
     private func wait(_ events: Int16) throws {
         while true {
             guard !cancellation.cancelled else { throw CancellationError() }
-            guard ProcessInfo.processInfo.systemUptime < deadline else { throw IperfClient.error("Таймаут iperf3") }
+            guard ProcessInfo.processInfo.systemUptime < deadline else { throw IperfClient.error(String(localized: "iperf3 timeout")) }
             var descriptor = pollfd(fd: fd, events: events, revents: 0)
             let result = poll(&descriptor, 1, 200)
             if result > 0 { return }
-            if result < 0 && errno != EINTR { throw IperfClient.error("Ошибка сокета iperf3") }
+            if result < 0 && errno != EINTR { throw IperfClient.error(String(localized: "iperf3 socket error")) }
         }
     }
     func read(_ count: Int) throws -> Data {
@@ -69,7 +69,7 @@ private final class IperfSocket: @unchecked Sendable {
             try wait(Int16(POLLIN))
             let size = data.withUnsafeMutableBytes { Darwin.recv(fd, $0.baseAddress!.advanced(by: offset), count - offset, 0) }
             if size < 0 && [EAGAIN, EINTR].contains(errno) { continue }
-            guard size > 0 else { throw IperfClient.error("iperf3 закрыл соединение") }
+            guard size > 0 else { throw IperfClient.error(String(localized: "iperf3 closed connection")) }
             offset += size
         }
         return data
@@ -78,7 +78,7 @@ private final class IperfSocket: @unchecked Sendable {
         try wait(Int16(POLLIN))
         let size = Darwin.recv(fd, &buffer, buffer.count, 0)
         if size < 0 && [EAGAIN, EINTR].contains(errno) { return 0 }
-        guard size > 0 else { throw IperfClient.error("Поток завершён") }
+        guard size > 0 else { throw IperfClient.error(String(localized: "Stream ended")) }
         return size
     }
     func write(_ data: Data) throws {
@@ -87,7 +87,7 @@ private final class IperfSocket: @unchecked Sendable {
             try wait(Int16(POLLOUT))
             let size = data.withUnsafeBytes { Darwin.send(fd, $0.baseAddress!.advanced(by: offset), data.count - offset, 0) }
             if size < 0 && [EAGAIN, EINTR].contains(errno) { continue }
-            guard size > 0 else { throw IperfClient.error("Не удалось отправить данные iperf3") }
+            guard size > 0 else { throw IperfClient.error(String(localized: "Failed to send iperf3 data")) }
             offset += size
         }
     }
@@ -99,8 +99,8 @@ private final class IperfSocket: @unchecked Sendable {
     }
     func readJSON() throws -> [String: Any] {
         let size = try read(4).reduce(0) { $0 * 256 + Int($1) }
-        guard size > 0 && size <= 1_048_576 else { throw IperfClient.error("Некорректный ответ iperf3") }
-        guard let object = try JSONSerialization.jsonObject(with: read(size)) as? [String: Any] else { throw IperfClient.error("Некорректный JSON iperf3") }
+        guard size > 0 && size <= 1_048_576 else { throw IperfClient.error(String(localized: "Invalid iperf3 response")) }
+        guard let object = try JSONSerialization.jsonObject(with: read(size)) as? [String: Any] else { throw IperfClient.error(String(localized: "Invalid iperf3 JSON")) }
         return object
     }
 }
@@ -143,7 +143,7 @@ enum IperfClient {
                     sockets.append(socket)
                 }
             case 2:
-                guard sockets.count == streamCount else { throw error("iperf3: нет потоков данных") }
+                guard sockets.count == streamCount else { throw error(String(localized: "iperf3: no data streams")) }
                 let start = ProcessInfo.processInfo.systemUptime
                 for (socket, counter) in zip(sockets, counters) {
                     workers.enter()
@@ -169,7 +169,7 @@ enum IperfClient {
                 while ProcessInfo.processInfo.systemUptime - start < Double(duration) {
                     Thread.sleep(forTimeInterval: 0.25)
                     guard !cancellation.cancelled else { throw CancellationError() }
-                    guard ProcessInfo.processInfo.systemUptime < deadline else { throw error("Сессия iperf3 истекла") }
+                    guard ProcessInfo.processInfo.systemUptime < deadline else { throw error(String(localized: "iperf3 session expired")) }
                     let now = ProcessInfo.processInfo.systemUptime
                     let total = counters.reduce(Int64(0)) { $0 + $1.bytes }
                     progress(Double(total - last) * 8 / (now - tick) / 1e6)
@@ -190,15 +190,15 @@ enum IperfClient {
                 server = try control.readJSON()
             case 14:
                 try? control.write(Data([16]))
-                guard elapsed > 0, bytes > 0 else { throw error("iperf3: данные не получены") }
+                guard elapsed > 0, bytes > 0 else { throw error(String(localized: "iperf3: no data received")) }
                 if !reverse, let streams = server["streams"] as? [[String: Any]] {
                     let received = streams.reduce(0.0) { $0 + (($1["bytes"] as? NSNumber)?.doubleValue ?? 0) }
                     let seconds = streams.compactMap { ($0["end_time"] as? NSNumber)?.doubleValue }.max() ?? 0
                     if received > 0, seconds > 0 { return received * 8 / seconds / 1e6 }
                 }
                 return Double(bytes) * 8 / elapsed / 1e6
-            case -1: throw error("iperf3: сервер занят")
-            case -2, 11: throw error("iperf3: сервер прервал тест")
+            case -1: throw error(String(localized: "iperf3: server is busy"))
+            case -2, 11: throw error(String(localized: "iperf3: server aborted test"))
             default: break
             }
         }
@@ -213,10 +213,10 @@ struct IperfSession: Decodable, Sendable {
     static func decode(_ data: Data) throws -> IperfSession {
         let value: IperfSession
         do { value = try JSONDecoder().decode(IperfSession.self, from: data) }
-        catch { throw IperfClient.error("Некорректный ответ API сессии iperf3") }
+        catch { throw IperfClient.error(String(localized: "Invalid iperf3 session API response")) }
         guard !value.host.isEmpty, !value.host.contains(where: { $0.isWhitespace || "/?#@[]".contains($0) }),
               value.port > 0, value.expiresInSeconds > 0 else {
-            throw IperfClient.error("Некорректный ответ API сессии iperf3")
+            throw IperfClient.error(String(localized: "Invalid iperf3 session API response"))
         }
         return value
     }

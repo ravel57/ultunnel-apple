@@ -5,7 +5,7 @@ public enum IperfSessionEndpoint {
         if let baseURL, !baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return try fromBase(baseURL) }
         if let subscriptionURL, !subscriptionURL.isEmpty { return try fromSubscription(subscriptionURL) }
         if let sni, !sni.isEmpty { return try fromSni(sni) }
-        throw IperfClient.error("В конфиге и соседних профилях сервера отсутствует SNI для замера скорости")
+        throw IperfClient.error(String(localized: "No SNI found in config or sibling server profiles for speed test"))
     }
 
     public static func fromSni(_ sni: String) throws -> URL {
@@ -14,10 +14,10 @@ public enum IperfSessionEndpoint {
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host, !host.isEmpty,
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
               ["", "/"].contains(url.percentEncodedPath), url.port.map({ (1...65535).contains($0) }) ?? true else {
-            throw IperfClient.error("Некорректный SNI серверной панели")
+            throw IperfClient.error(String(localized: "Invalid server panel SNI"))
         }
         url.percentEncodedPath = "/sub"
-        guard let base = url.url else { throw IperfClient.error("Некорректный SNI серверной панели") }
+        guard let base = url.url else { throw IperfClient.error(String(localized: "Invalid server panel SNI")) }
         return try fromBase(base.absoluteString)
     }
 
@@ -68,32 +68,32 @@ public enum IperfSessionEndpoint {
         guard var url = URLComponents(string: source), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               let host = url.host, !host.isEmpty, url.user == nil, url.password == nil,
               url.query == nil, url.fragment == nil, url.port.map({ (1...65535).contains($0) }) ?? true else {
-            throw IperfClient.error("Некорректный адрес панели для замера скорости")
+            throw IperfClient.error(String(localized: "Invalid panel URL for speed test"))
         }
         var path = url.percentEncodedPath
         while path.hasSuffix("/") { path.removeLast() }
         url.percentEncodedPath = path + "/speedtest/iperf/session"
-        guard let endpoint = url.url else { throw IperfClient.error("Некорректный адрес панели для замера скорости") }
+        guard let endpoint = url.url else { throw IperfClient.error(String(localized: "Invalid panel URL for speed test")) }
         return endpoint
     }
 
     public static func fromSubscription(_ source: String?) throws -> URL {
         guard let source, !source.isEmpty else {
-            throw IperfClient.error("Нет исходной ссылки подписки для замера скорости. Обновите или импортируйте профиль из подписки")
+            throw IperfClient.error(String(localized: "No source subscription URL for speed test. Refresh or import the profile from a subscription"))
         }
         guard var url = URLComponents(string: source), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else {
-            throw IperfClient.error("Некорректная ссылка подписки")
+            throw IperfClient.error(String(localized: "Invalid subscription URL"))
         }
         var path = url.percentEncodedPath
         while path.hasSuffix("/") { path.removeLast() }
         guard !path.isEmpty, let slash = path.lastIndex(of: "/") else {
-            throw IperfClient.error("Некорректная ссылка подписки")
+            throw IperfClient.error(String(localized: "Invalid subscription URL"))
         }
         url.percentEncodedPath = String(path[..<slash]) + "/speedtest/iperf/session"
         url.query = nil
         url.fragment = nil
-        guard let endpoint = url.url else { throw IperfClient.error("Некорректная ссылка подписки") }
+        guard let endpoint = url.url else { throw IperfClient.error(String(localized: "Invalid subscription URL")) }
         return endpoint
     }
 }
@@ -119,23 +119,37 @@ enum IperfSessionAPI {
         ]
         let session = URLSession(configuration: configuration, delegate: IperfSessionHTTPDelegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        let started = ProcessInfo.processInfo.systemUptime
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: request)
-        if cancellation.cancelled { throw CancellationError() }
-        guard let response = response as? HTTPURLResponse else { throw IperfClient.error("Некорректный ответ API сессии iperf3") }
-        guard response.statusCode == 200 else {
-            let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            let message = body?["error"] as? String ?? "HTTP \(response.statusCode)"
-            let retry = response.statusCode == 429 ? response.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init) : nil
-            throw IperfClient.error("Сессия iperf3: " + message + (retry.map { "; повторите через \($0) с" } ?? ""))
+        for attempt in 0..<2 {
+            if cancellation.cancelled { throw CancellationError() }
+            let started = ProcessInfo.processInfo.systemUptime
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await session.data(for: request)
+            if cancellation.cancelled { throw CancellationError() }
+            guard let response = response as? HTTPURLResponse else { throw IperfClient.error(String(localized: "Invalid iperf3 session API response")) }
+            if response.statusCode == 429, attempt == 0 {
+                let retry = response.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
+                let waitSeconds = min(max(retry ?? 2, 1), 5)
+                for _ in 0..<(waitSeconds * 5) {
+                    if cancellation.cancelled { throw CancellationError() }
+                    try await Task.sleep(nanoseconds: 200_000_000)
+                }
+                continue
+            }
+            guard response.statusCode == 200 else {
+                let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                let message = body?["error"] as? String ?? "HTTP \(response.statusCode)"
+                let retry = response.statusCode == 429 ? response.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init) : nil
+                let retryText = retry.map { String(localized: "; retry in \($0) s") } ?? ""
+                throw IperfClient.error(String(localized: "iperf3 session: \(message)") + retryText)
+            }
+            let result = try IperfSession.decode(data)
+            let expiresAt = started + Double(result.expiresInSeconds)
+            guard ProcessInfo.processInfo.systemUptime < expiresAt else { throw IperfClient.error(String(localized: "iperf3 session expired")) }
+            return (result, expiresAt)
         }
-        let result = try IperfSession.decode(data)
-        let expiresAt = started + Double(result.expiresInSeconds)
-        guard ProcessInfo.processInfo.systemUptime < expiresAt else { throw IperfClient.error("Сессия iperf3 истекла") }
-        return (result, expiresAt)
+        throw IperfClient.error(String(localized: "iperf3: server is busy"))
     }
 
 }

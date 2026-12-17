@@ -34,6 +34,9 @@ private struct ProfilePickerContent: View {
     @State private var profileToEdit: Profile?
     @State private var alert: AlertState?
     @State private var pendingProfileID: Int64?
+    @State private var searchText = ""
+    @State private var isSearchVisible = false
+    @FocusState private var isSearchFocused: Bool
     #if os(tvOS)
         @FocusState private var focusedProfileID: Int64?
         @State private var movingProfileID: Int64?
@@ -48,21 +51,103 @@ private struct ProfilePickerContent: View {
     }
 
     private var displayedProfiles: [ProfilePreview] {
-        isEditingActive ? profileList : checker.ranked(profileList)
+        if isEditingActive {
+            return profileList
+        }
+        let ranked = checker.ranked(profileList)
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return ranked }
+        return ranked.filter { profile in
+            if profile.name.localizedCaseInsensitiveContains(query) {
+                return true
+            }
+            if let m = checker.measurements[profile.name] {
+                if let country = m.country, country.localizedCaseInsensitiveContains(query) { return true }
+                if let city = m.city, city.localizedCaseInsensitiveContains(query) { return true }
+                if let ip = m.ip, ip.localizedCaseInsensitiveContains(query) { return true }
+            }
+            return false
+        }
     }
 
     var body: some View {
         pickerContent
+            .overlay {
+                if !isEditingActive && !profileList.isEmpty && displayedProfiles.isEmpty {
+                    Text("Nothing found")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
-                    ProfileCheckHeader(profileList: profileList)
+                    HStack(alignment: .top, spacing: 0) {
+                        ProfileCheckHeader(profileList: profileList)
+                        if !isEditingActive && !profileList.isEmpty {
+                            Button {
+                                toggleSearch()
+                            } label: {
+                                Image(systemName: isSearchVisible ? "xmark" : "magnifyingglass")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(isSearchVisible ? Color.accentColor : Color.secondary)
+                                    .frame(width: 30, height: 30)
+                                    .background(
+                                        Circle()
+                                            .fill(Color.secondary.opacity(0.12))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("Search profiles…"))
+                            .padding(.trailing, 16)
+                            .padding(.top, 6)
+                        }
+                    }
+                    if !isEditingActive && !profileList.isEmpty && isSearchVisible {
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(.secondary)
+                            TextField("Search profiles…", text: $searchText)
+                                .textFieldStyle(.plain)
+                                .focused($isSearchFocused)
+                                #if os(iOS)
+                                    .textInputAutocapitalization(.never)
+                                #endif
+                                .autocorrectionDisabled()
+                            if !searchText.isEmpty {
+                                Button {
+                                    searchText = ""
+                                    isSearchFocused = true
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.secondary.opacity(0.12))
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                     Divider()
                 }
                 .background(.background)
             }
         .onAppear { checker.refresh(profiles: profileList) }
         .onChangeCompat(of: profileList) { profiles in checker.refresh(profiles: profiles) }
+        .onChangeCompat(of: isEditingActive) { editing in
+            if editing {
+                isSearchFocused = false
+                isSearchVisible = false
+                searchText = ""
+            }
+        }
         .alert("Switch VPN profile?", isPresented: Binding(
             get: { pendingProfileID != nil },
             set: { if !$0 { pendingProfileID = nil } }
@@ -71,6 +156,23 @@ private struct ProfilePickerContent: View {
             Button("No", role: .cancel) {}
         } message: { _ in
             Text("The VPN will reconnect using the new profile.")
+        }
+    }
+
+    private func toggleSearch() {
+        if isSearchVisible {
+            isSearchFocused = false
+            withAnimation(.easeInOut(duration: 0.18)) {
+                isSearchVisible = false
+            }
+            searchText = ""
+        } else {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                isSearchVisible = true
+            }
+            DispatchQueue.main.async {
+                isSearchFocused = true
+            }
         }
     }
 

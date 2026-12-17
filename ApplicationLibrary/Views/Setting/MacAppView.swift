@@ -16,7 +16,9 @@ public struct AppView: View {
     private static var supportedLanguages: [LanguageOption] {
         var options = [LanguageOption(code: nil, name: String(localized: "System Default"))]
         options.append(contentsOf: configuredLanguageCodes().map { code in
-            let name = Locale(identifier: code).localizedString(forIdentifier: code) ?? code
+            let locale = Locale(identifier: code)
+            let rawName = locale.localizedString(forIdentifier: code) ?? code
+            let name = rawName.prefix(1).uppercased(with: locale) + rawName.dropFirst()
             return LanguageOption(code: code, name: name)
         })
         return options

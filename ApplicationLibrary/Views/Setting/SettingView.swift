@@ -212,7 +212,7 @@ public struct SettingView: View {
                     }
                 } label: {
                     HStack {
-                        Label("Обновить конфиги", systemImage: "arrow.clockwise")
+                        Label("Refresh configs", systemImage: "arrow.clockwise")
 
                         Spacer()
 
